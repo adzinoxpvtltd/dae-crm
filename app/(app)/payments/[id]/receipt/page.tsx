@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { invoiceNumber } from "@/lib/invoice-number";
 import { getClient, getPayment, listClients, listPayments, listUsers } from "@/lib/db";
-import { summarizeClient } from "@/lib/finance";
+import { summaryAtPayment } from "@/lib/finance";
 import { canViewClient } from "@/lib/permissions";
 import { displayStaffName, formatDateTime, formatINR } from "@/lib/utils";
 import { PrintButton } from "@/components/PrintButton";
@@ -28,7 +28,7 @@ export default async function ReceiptPage({
   const client = clients.find((c) => c.id === payment.clientId);
   if (!client || !canViewClient(user, client)) notFound();
 
-  const s = summarizeClient(client, payments.filter((p) => p.clientId === client.id));
+  const s = summaryAtPayment(client, payments, payment); // same balance as the invoice PDF
   const recorder = displayStaffName(users.find((u) => u.id === payment.recordedBy), settings.businessName);
 
   const rows: [string, string][] = [
@@ -41,7 +41,7 @@ export default async function ReceiptPage({
     ...(payment.upiId ? ([["UPI ID", payment.upiId]] as [string, string][]) : []),
     ...(payment.reference ? ([["Reference", payment.reference]] as [string, string][]) : []),
     ["Recorded by", recorder],
-    ["Balance outstanding", formatINR(s.outstanding)],
+    ["Balance after this payment", formatINR(s.outstanding)],
   ];
 
   return (

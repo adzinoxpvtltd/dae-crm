@@ -1,5 +1,6 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { audit, createReminder, getClient, getReminder, listPayments, updateReminder } from "@/lib/db";
@@ -98,6 +99,7 @@ export async function editReminderMessageAction(id: string, _prev: FormState, fd
     if (!client || !canViewClient(user, client)) throw new UserError("Client not found");
     await updateReminder(id, { message });
     await audit(user, "reminder.edit", "reminder", id, rem.clientId);
+    refresh();
     return { ok: "Message updated" };
   } catch (e) {
     return { error: safeMessage(e) };

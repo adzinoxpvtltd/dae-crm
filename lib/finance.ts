@@ -1,5 +1,5 @@
 import type { Client, PausePeriod, Payment, RateChange } from "./types";
-import { round2, todayIST } from "./utils";
+import { dateIST, round2, todayIST } from "./utils";
 
 export type PaymentState = "Paid" | "Partial" | "Unpaid" | "Overdue";
 
@@ -52,6 +52,24 @@ export function rateFor(client: Pick<Client, "rateHistory" | "monthlyAmount">, d
 
 export function isPaused(pauses: PausePeriod[], date: string): boolean {
   return pauses.some((p) => p.from <= date && (!p.to || date < p.to));
+}
+
+/** The first billing day on or after `today`, on the same day of the month as `firstDue`. */
+export function nextBillingDate(firstDue: string, today: string): string {
+  if (!firstDue) return today;
+  let n = 0;
+  while (n < 1200 && cycleDate(firstDue, n) < today) n++;
+  return cycleDate(firstDue, n);
+}
+
+/**
+ * Pauses to store when a closed client is reopened: the time between closing and reopening becomes a pause,
+ * so the months in between are never billed. A month due on the reopening day itself is billed.
+ */
+export function pausesAfterReopen(client: Pick<Client, "closedOn" | "pauses">, today: string): PausePeriod[] {
+  if (!client.closedOn) return client.pauses;
+  const from = new Date(Date.parse(`${client.closedOn}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  return from < today ? [...client.pauses, { from, to: today }] : client.pauses;
 }
 
 /** What a billing cycle costs: 0 for leads, paused months and months after a client was closed. */
@@ -134,6 +152,16 @@ export function summarizeClient(client: Client, payments: Payment[], today = tod
     monthly: false, total, received, outstanding, state,
     nextDue: client.dueDate, nextAmount: outstanding, maxPayable: outstanding,
   };
+}
+
+/**
+ * The balance as it stood right after `payment` was made. The receipt page and the invoice PDF both use this,
+ * so they always show the same number, also when they are opened again months later.
+ */
+export function summaryAtPayment(client: Client, payments: Payment[], payment: Payment): ClientSummary {
+  const upTo = payments.filter((p) =>
+    p.id === payment.id || p.paidAt < payment.paidAt || (p.paidAt === payment.paidAt && p.createdAt < payment.createdAt));
+  return summarizeClient(client, upTo, dateIST(payment.paidAt) || todayIST());
 }
 
 /** Billing expected for a calendar month (YYYY-MM): monthly cycles plus one-time totals falling due then. */

@@ -20,11 +20,19 @@ export default async function NewPaymentPage({ searchParams }: { searchParams: P
     .filter((c) => c.status !== "archived" && c.status !== "lead" && canViewClient(user, c))
     .map((c) => ({ c, s: summarizeClient(c, payments.filter((p) => p.clientId === c.id)) }))
     .filter(({ s }) => s.maxPayable > 0);
+  // Only preselect a client who is really in the list. Otherwise the browser would silently pick the first one.
+  const selected = options.some(({ c }) => c.id === clientId) ? clientId : "";
+  const asked = clientId && !selected ? clients.find((c) => c.id === clientId && canViewClient(user, c)) : undefined;
 
   return (
     <>
       <PageHeader title="Add payment" subtitle="Record money received from a client" />
       <div className="max-w-4xl">
+        {asked && (
+          <p role="status" className="mb-6 rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-strong">
+            {asked.name} has nothing to pay right now, so no client is selected below.
+          </p>
+        )}
         {options.length === 0 ? (
           <div className="card"><Empty title="No clients with pending payments" hint="Add a client, or all payments are already complete." /></div>
         ) : (
@@ -35,7 +43,7 @@ export default async function NewPaymentPage({ searchParams }: { searchParams: P
             <SectionTitle id="pay-who" icon={Banknote} title="Amount and client" hint="Who paid and how much was received." />
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Client *" htmlFor="clientId">
-                <select id="clientId" name="clientId" required defaultValue={clientId ?? ""} className="input">
+                <select id="clientId" name="clientId" required defaultValue={selected} className="input">
                   <option value="" disabled>Select client</option>
                   {options.map(({ c, s }) => (
                     <option key={c.id} value={c.id}>

@@ -1,12 +1,13 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import {
   audit, buildClient, createClient, createNote, createPayment, deleteClientForever, deleteNote, getClient, getNote, listPayments, listUsers, setNoteDone, updateClient, updateNote,
 } from "@/lib/db";
 import { UserError, safeMessage, type FormState, invalid, invalidWithPrefix } from "@/lib/errors";
-import { rateFor, summarizeClient } from "@/lib/finance";
+import { pausesAfterReopen, rateFor, summarizeClient } from "@/lib/finance";
 import { canViewClient, isManager } from "@/lib/permissions";
 import { formatINR, todayIST } from "@/lib/utils";
 import {
@@ -50,6 +51,7 @@ export async function createClientAction(_prev: FormState, fd: FormData): Promis
 
   let id: string;
   let paymentId = "";
+  let paymentFailed = "";
   try {
     const { stage, ...data } = parsed.data;
     const assignedTo = await resolveAssignee(user, data.assignedTo);
@@ -70,7 +72,9 @@ export async function createClientAction(_prev: FormState, fd: FormData): Promis
     await audit(user, "client.create", "client", c.id, c.name);
     id = c.id;
 
-    if (pay) {
+    // From here on the client exists. If the payment fails, the form must not be shown again:
+    // sending it a second time would create the same client twice.
+    if (pay) try {
       const { payment } = await createPayment({
         clientId: c.id,
         clientName: c.name,
@@ -86,9 +90,14 @@ export async function createClientAction(_prev: FormState, fd: FormData): Promis
       });
       await audit(user, "payment.create", "payment", payment.id, `${c.id} ${formatINR(pay.amount)}`);
       paymentId = payment.id;
+    } catch (e) {
+      paymentFailed = safeMessage(e);
     }
   } catch (e) {
     return { error: safeMessage(e) };
+  }
+  if (paymentFailed) {
+    redirect(`/clients/${id}?error=${encodeURIComponent(`The client is saved, but the first payment could not be confirmed (${paymentFailed}). Check Payment history below. If it is not there, use Add payment.`)}`);
   }
   redirect(paymentId ? `/payments/${paymentId}/receipt?saved=1` : notice(id, "Client saved"));
 }
@@ -203,10 +212,15 @@ export async function setStageAction(fd: FormData): Promise<void> {
     await updateClient(id, { status: "closed", closedOn: date, pauses: closeOpenPause() });
   } else if (op === "reopen") {
     if (c.status !== "closed") fail("This client is not closed");
-    await updateClient(id, { status: "active", closedOn: "" });
+    await updateClient(id, { status: "active", closedOn: "", pauses: pausesAfterReopen(c, todayIST()) });
   } else if (op === "activate") {
     if (c.status !== "lead") fail("This client is not a lead");
-    await updateClient(id, { status: "active" });
+    if (!DATE.test(rawDate)) fail("Choose the first due date");
+    // Billing starts from the chosen date, not from the date typed when the lead was first saved.
+    await updateClient(id, {
+      status: "active", dueDate: date,
+      rateHistory: c.billingType === "monthly" ? [{ from: date, amount: c.monthlyAmount }] : [],
+    });
   } else {
     fail("Unknown action");
   }
@@ -225,6 +239,7 @@ export async function addNoteAction(_prev: FormState, fd: FormData): Promise<For
     await loadVisible(user, parsed.data.clientId);
     await createNote({ ...parsed.data, kind: "note", url: "", createdBy: user.id });
     await audit(user, "note.add", "client", parsed.data.clientId, parsed.data.followUpOn ? `follow-up ${parsed.data.followUpOn}` : "");
+    refresh(); // show the new note without a manual reload
     return { ok: "Note saved" };
   } catch (e) {
     return { error: safeMessage(e) };
@@ -239,6 +254,7 @@ export async function addLinkAction(_prev: FormState, fd: FormData): Promise<For
     await loadVisible(user, parsed.data.clientId);
     await createNote({ ...parsed.data, kind: "link", followUpOn: "", createdBy: user.id });
     await audit(user, "link.add", "client", parsed.data.clientId, parsed.data.text);
+    refresh();
     return { ok: "Link added" };
   } catch (e) {
     return { error: safeMessage(e) };

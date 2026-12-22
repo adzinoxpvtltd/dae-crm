@@ -4,7 +4,7 @@ import { BellRing, ExternalLink, FileDown, Link2, Mail, Pencil, Phone, Plus, Sti
 import { requireUser } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { getClient, listAudit, listNotes, listPayments, listReminders, listUsers } from "@/lib/db";
-import { rateFor, summarizeClient } from "@/lib/finance";
+import { nextBillingDate, rateFor, summarizeClient } from "@/lib/finance";
 import { canViewClient, isManager } from "@/lib/permissions";
 import { defaultReminderMessage, formatDate, formatDateTime, formatINR, serviceName, todayIST } from "@/lib/utils";
 import { CountText } from "@/components/Motion";
@@ -30,8 +30,8 @@ function StageBadge({ status }: { status: string }) {
   return <span className={`badge capitalize ${STAGE_STYLE[status] ?? STAGE_STYLE.closed}`}>{status}</span>;
 }
 
-function StageButton({ id, op, label, message, date, className = "btn-ghost" }: {
-  id: string; op: string; label: string; message: string; date: boolean; className?: string;
+function StageButton({ id, op, label, message, date, dateLabel = "Effective date", dateDefault, className = "btn-ghost" }: {
+  id: string; op: string; label: string; message: string; date: boolean; dateLabel?: string; dateDefault?: string; className?: string;
 }) {
   return (
     <ConfirmForm
@@ -42,8 +42,8 @@ function StageButton({ id, op, label, message, date, className = "btn-ghost" }: 
       className={className}
       dialogFields={date ? (
         <>
-          <label htmlFor={`d-${op}`} className="label">Effective date</label>
-          <input id={`d-${op}`} name="date" type="date" defaultValue={todayIST()} required className="input" />
+          <label htmlFor={`d-${op}`} className="label">{dateLabel}</label>
+          <input id={`d-${op}`} name="date" type="date" defaultValue={dateDefault ?? todayIST()} required className="input" />
         </>
       ) : undefined}
     >
@@ -115,7 +115,7 @@ export default async function ClientProfilePage({
           <div className="flex flex-wrap gap-2">
             <a href={`/api/invoice/client/${id}`} className="btn-ghost"><FileDown className="size-4" aria-hidden /> Due invoice PDF</a>
             <Link href={`/clients/${id}/edit`} className="btn-ghost"><Pencil className="size-4" aria-hidden /> Edit</Link>
-            {billable && (
+            {billable && s.maxPayable > 0 && (
               <Link href={`/payments/new?clientId=${id}`} className="btn-primary"><Plus className="size-4" aria-hidden /> Add payment</Link>
             )}
           </div>
@@ -184,13 +184,13 @@ export default async function ClientProfilePage({
 
           {manager && (
             <div className="mt-5 flex flex-wrap gap-2 border-t border-line-soft pt-4">
-              {client.status === "lead" && <StageButton id={id} op="activate" label="Activate lead" date={false} message="Start billing this client." className="btn-primary" />}
+              {client.status === "lead" && <StageButton id={id} op="activate" label="Activate lead" date dateLabel="First due date" dateDefault={nextBillingDate(client.dueDate, today)} message="Billing starts from the date you choose. Nothing before it is billed." className="btn-primary" />}
               {client.status === "active" && <StageButton id={id} op="pause" label="Pause billing" date message="No new months are billed while paused. Earlier dues stay." />}
               {client.status === "paused" && <StageButton id={id} op="resume" label="Resume billing" date message="Billing starts again from the date you choose." className="btn-primary" />}
               {(client.status === "active" || client.status === "paused") && (
                 <StageButton id={id} op="close" label="Close client" date message="No months are billed after this date. Pending dues stay." className="btn-danger" />
               )}
-              {client.status === "closed" && <StageButton id={id} op="reopen" label="Reopen client" date={false} message="Billing starts again from the next due month." className="btn-primary" />}
+              {client.status === "closed" && <StageButton id={id} op="reopen" label="Reopen client" date={false} message="Billing starts again from the next due month. The months while the client was closed are not billed." className="btn-primary" />}
               <ConfirmForm
                 action={setClientArchivedAction}
                 confirmMessage={client.status !== "archived" ? "Archive this client? Payment history is kept." : "Restore this client?"}

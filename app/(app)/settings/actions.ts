@@ -1,5 +1,6 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { audit, saveSettings } from "@/lib/db";
@@ -33,6 +34,7 @@ export async function saveSettingsAction(_prev: FormState, fd: FormData): Promis
   } catch (e) {
     return { error: safeMessage(e) };
   }
+  refresh();
   return { ok: "Settings saved. New invoices and receipts use them." };
 }
 

@@ -43,7 +43,7 @@ export default async function ReminderDetailPage({ params }: { params: Promise<{
         {rem.status === "Pending" && !(isManager(user) && canApproveReminder(user, rem.requestedBy)) && (
           <>
             {rem.requestedBy === user.id || isManager(user) ? (
-              <ActionForm action={editReminderMessageAction.bind(null, rem.id)} submitLabel="Save message">
+              <ActionForm action={editReminderMessageAction.bind(null, rem.id)} submitLabel="Save message" keepValues>
                 <div>
                   <label htmlFor="message" className="label">Message (you can edit it until it is approved)</label>
                   <textarea id="message" name="message" rows={8} maxLength={1000} required defaultValue={rem.message} className="input" />

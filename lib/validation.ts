@@ -103,6 +103,9 @@ export const clientSchema = z
     if (v.billingType === "monthly" && v.monthlyAmount <= 0) {
       ctx.addIssue({ code: "custom", path: ["monthlyAmount"], message: "Enter the monthly amount" });
     }
+    if (v.billingType === "one-time" && v.totalAmount <= 0) {
+      ctx.addIssue({ code: "custom", path: ["totalAmount"], message: "Enter the total amount" });
+    }
   })
   .transform((v) => (v.billingType === "monthly" ? { ...v, totalAmount: 0 } : { ...v, monthlyAmount: 0 }));
 

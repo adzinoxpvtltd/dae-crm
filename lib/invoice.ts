@@ -475,7 +475,7 @@ export async function paymentInvoicePdf(opts: {
     totals: [
       ...gstRows(p.amount, c, st),
       [voided ? "Amount (voided)" : "Amount received", money(p.amount)],
-      ["Balance outstanding", money(s.outstanding)],
+      ["Balance after this payment", money(s.outstanding)],
       [voided ? "Status" : "Payment status", voided ? "VOID" : s.outstanding > 0 ? "PART PAYMENT" : "PAID"],
     ],
     stamp: voided ? { text: "VOIDED", color: [0.8, 0.15, 0.15] } : undefined,

@@ -36,12 +36,15 @@ export function ActionForm({
   children,
   className = "space-y-4",
   secondary,
+  keepValues = false,
 }: {
   action: (prev: FormState, fd: FormData) => Promise<FormState>;
   submitLabel: string;
   children: React.ReactNode;
   className?: string;
   secondary?: React.ReactNode;
+  /** For forms that edit something saved: keep what was typed after a save instead of clearing the form. */
+  keepValues?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const { toast } = useToast();
@@ -53,11 +56,11 @@ export function ActionForm({
       toast(state.ok, "success");
       setSaved(true);
       const t = setTimeout(() => setSaved(false), 2200);
-      formRef.current?.reset();
+      if (!keepValues) formRef.current?.reset();
       return () => clearTimeout(t);
     }
     setSaved(false);
-  }, [state, toast]);
+  }, [state, toast, keepValues]);
 
   const hasFieldErrors = !!state.fieldErrors && Object.keys(state.fieldErrors).length > 0;
 

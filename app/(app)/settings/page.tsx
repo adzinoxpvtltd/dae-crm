@@ -18,7 +18,7 @@ export default async function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" subtitle="Business details and the terms printed on every invoice and receipt" />
-      <ActionForm action={saveSettingsAction} submitLabel="Save settings" className="max-w-4xl space-y-6">
+      <ActionForm action={saveSettingsAction} submitLabel="Save settings" keepValues className="max-w-4xl space-y-6">
         <section className="card p-6 sm:p-7" aria-labelledby="biz">
           <SectionTitle id="biz" icon={Building2} title="Business details" hint="Shown on invoices, receipts and WhatsApp messages." />
           <div className="grid gap-4 sm:grid-cols-2">
@@ -43,8 +43,8 @@ export default async function SettingsPage() {
           </div>
         </section>
 
-        <section className="card p-6 sm:p-7" aria-labelledby="terms">
-          <SectionTitle id="terms" icon={FileText} title="Terms on invoices and receipts" hint="Printed on page 2 of every PDF and on the receipt page. Write in plain English." />
+        <section className="card p-6 sm:p-7" aria-labelledby="terms-title">
+          <SectionTitle id="terms-title" icon={FileText} title="Terms on invoices and receipts" hint="Printed on page 2 of every PDF and on the receipt page. Write in plain English." />
           <div className="space-y-4">
             <Field label="Refund policy" htmlFor="refundPolicy">
               <input id="refundPolicy" name="refundPolicy" required maxLength={300} defaultValue={s.refundPolicy} className="input" />

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cycleDate, cyclesDue, expectedForMonth, rateFor, summarizeClient } from "../lib/finance";
+import { cycleDate, cyclesDue, expectedForMonth, nextBillingDate, pausesAfterReopen, rateFor, summarizeClient, summaryAtPayment } from "../lib/finance";
 import { parseCsv } from "../lib/csv";
 import { gstBreakup } from "../lib/gst";
 import { CSV_TEMPLATE, clientKey, normalizeDate, parseClientCsv } from "../lib/import";
@@ -350,4 +350,54 @@ test("the owner shows as the business team on invoices; staff keep their own nam
   assert.equal(displayStaffName({ name: "Rohit Singh", role: "staff" }, "Digital Ads Expert"), "Rohit Singh");
   assert.equal(displayStaffName({ name: "Anita Verma", role: "admin" }, "Digital Ads Expert"), "Anita Verma");
   assert.equal(displayStaffName(undefined, "Digital Ads Expert"), "-");
+});
+
+const plan = (over: Partial<Client> = {}) => client({
+  billingType: "monthly", totalAmount: 0, monthlyAmount: 10000, dueDate: "2026-08-15", rateHistory: [{ from: "2026-08-15", amount: 10000 }], ...over,
+});
+
+test("reopening a closed client does not bill the months while it was closed", () => {
+  const closed = plan({ status: "closed", closedOn: "2026-08-31" });
+  const reopened = { ...closed, status: "active" as const, closedOn: "", pauses: pausesAfterReopen(closed, "2026-12-22") };
+  const s = summarizeClient(reopened, [pay(10000)], "2026-12-22");
+  assert.deepEqual([s.outstanding, s.state, s.nextDue], [0, "Paid", "2027-01-15"]);
+  // Dues from before the client was closed stay.
+  assert.equal(summarizeClient(reopened, [pay(4000)], "2026-12-22").outstanding, 6000);
+  // A month due on the closing day was billed before and still is; one due on the reopening day is billed too.
+  const edge = plan({ closedOn: "2026-09-15" });
+  assert.equal(summarizeClient({ ...edge, closedOn: "", pauses: pausesAfterReopen(edge, "2026-12-15") }, [], "2026-12-15").outstanding, 30000);
+  // Reopened on the closing day, or before a future closing date: no gap to skip.
+  assert.deepEqual(pausesAfterReopen(plan({ closedOn: "2026-12-22" }), "2026-12-22"), []);
+  assert.deepEqual(pausesAfterReopen(plan({ closedOn: "2027-01-10" }), "2026-12-22"), []);
+  // Earlier pauses are kept.
+  const paused = plan({ closedOn: "2026-10-31", pauses: [{ from: "2026-09-01", to: "2026-10-01" }] });
+  assert.deepEqual(pausesAfterReopen(paused, "2026-12-22"), [{ from: "2026-09-01", to: "2026-10-01" }, { from: "2026-11-01", to: "2026-12-22" }]);
+});
+
+test("next billing date for a lead is never in the past", () => {
+  assert.equal(nextBillingDate("2026-09-10", "2026-12-22"), "2027-01-10");
+  assert.equal(nextBillingDate("2026-09-22", "2026-12-22"), "2026-12-22");
+  assert.equal(nextBillingDate("2026-08-31", "2027-02-01"), "2027-02-28");
+  assert.equal(nextBillingDate("2027-03-05", "2026-12-22"), "2027-03-05");
+});
+
+test("a receipt shows the balance right after that payment", () => {
+  const c = plan({ dueDate: "2026-11-30", rateHistory: [{ from: "2026-11-30", amount: 10000 }] });
+  const at = (id: string, amount: number, paidAt: string, createdAt: string) => ({ ...pay(amount), id, paidAt, createdAt });
+  const first = at("P1", 3000, "2026-11-20T17:43:00+05:30", "2026-11-21T18:50:07Z");
+  const second = at("P2", 5000, "2026-12-07T16:04:00+05:30", "2026-12-07T11:21:32Z");
+  assert.equal(summaryAtPayment(c, [first, second], first).outstanding, 7000);
+  assert.equal(summaryAtPayment(c, [first, second], second).outstanding, 2000);
+  // Two payments in the same minute: the one saved first does not include the other.
+  const twin = at("P3", 1000, first.paidAt, "2026-11-21T18:55:00Z");
+  assert.equal(summaryAtPayment(c, [first, twin], first).outstanding, 7000);
+  assert.equal(summaryAtPayment(c, [first, twin], twin).outstanding, 6000);
+});
+
+test("a one-time client needs a total amount", () => {
+  const base = { name: "A", mobile: "9876543210", whatsapp: "", email: "", business: "", service: "", billingType: "one-time", monthlyAmount: "", setupAt: "2026-12-01T10:00", dueDate: "2026-12-05", assignedTo: "", notes: "" };
+  const bad = clientSchema.safeParse({ ...base, totalAmount: "" });
+  assert.equal(bad.success, false);
+  assert.equal(bad.error?.issues[0].path[0], "totalAmount");
+  assert.equal(clientSchema.safeParse({ ...base, totalAmount: "5000" }).success, true);
 });
