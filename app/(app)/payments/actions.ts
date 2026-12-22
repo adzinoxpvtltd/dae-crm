@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { audit, createPayment, getClient, type PaymentGuard, getPayment, listPayments, unvoidPayment, updatePayment, voidPayment } from "@/lib/db";
+import { audit, createPayment, getClient, type PaymentGuard, getPayment, listPayments, unvoidPayment, updatePayment, voidPayment, withPaymentLock } from "@/lib/db";
 import { UserError, safeMessage, type FormState, invalid } from "@/lib/errors";
 import { summarizeClient } from "@/lib/finance";
 import { canViewClient, isManager } from "@/lib/permissions";
@@ -70,31 +70,34 @@ export async function updatePaymentAction(id: string, _prev: FormState, fd: Form
   if (!parsed.success) return invalid(parsed.error);
   const d = parsed.data;
   try {
-    const p = await getPayment(id);
-    if (!p) throw new UserError("Payment not found");
-    if (p.status === "void") throw new UserError("A voided payment cannot be edited");
-    const client = await getClient(p.clientId);
-    if (!client) throw new UserError("Client not found");
-    const others = (await listPayments()).filter((x) => x.clientId === client.id && x.id !== id);
-    const { maxPayable } = summarizeClient(client, others);
-    if (d.amount > maxPayable) {
-      throw new UserError(`Amount is too high. At most ${formatINR(maxPayable)} can be recorded for this payment`);
-    }
-    const next = {
-      amount: d.amount,
-      method: d.method,
-      upiId: d.method === "UPI" ? d.upiId : "",
-      upiName: d.method === "UPI" ? d.upiName : "",
-      paidAt: d.paidAt,
-      reference: d.reference,
-      notes: d.notes,
-    };
-    const changes = (Object.keys(next) as (keyof typeof next)[])
-      .filter((k) => String(next[k]) !== String(p[k]))
-      .map((k) => `${k}: ${String(p[k]) || "-"} -> ${String(next[k]) || "-"}`);
-    if (changes.length === 0) return { error: "Nothing was changed" };
-    await updatePayment(id, next, user.id);
-    await audit(user, "payment.edit", "payment", id, changes.join("; "));
+    await withPaymentLock(async () => {
+      const p = await getPayment(id);
+      if (!p) throw new UserError("Payment not found");
+      if (p.status === "void") throw new UserError("A voided payment cannot be edited");
+      const client = await getClient(p.clientId);
+      if (!client) throw new UserError("Client not found");
+      const others = (await listPayments()).filter((x) => x.clientId === client.id && x.id !== id);
+      const { maxPayable } = summarizeClient(client, others);
+      // Only a bigger amount needs the check: fixing a reference on an old payment must always be possible.
+      if (d.amount > p.amount && d.amount > maxPayable) {
+        throw new UserError(`Amount is too high. At most ${formatINR(maxPayable)} can be recorded for this payment`);
+      }
+      const next = {
+        amount: d.amount,
+        method: d.method,
+        upiId: d.method === "UPI" ? d.upiId : "",
+        upiName: d.method === "UPI" ? d.upiName : "",
+        paidAt: d.paidAt,
+        reference: d.reference,
+        notes: d.notes,
+      };
+      const changes = (Object.keys(next) as (keyof typeof next)[])
+        .filter((k) => String(next[k]) !== String(p[k]))
+        .map((k) => `${k}: ${String(p[k]) || "-"} -> ${String(next[k]) || "-"}`);
+      if (changes.length === 0) throw new UserError("Nothing was changed");
+      await updatePayment(id, next, user.id);
+      await audit(user, "payment.edit", "payment", id, changes.join("; "));
+    });
   } catch (e) {
     return { error: safeMessage(e) };
   }
@@ -107,17 +110,19 @@ export async function unvoidPaymentAction(fd: FormData): Promise<void> {
   if (!isManager(user)) redirect("/payments");
   const id = String(fd.get("id") ?? "");
   const back = (message: string): never => redirect(`/payments?error=${encodeURIComponent(message)}`);
-  const p = await getPayment(id);
-  if (!p) back("Payment not found");
-  if (p!.status !== "void") back("This payment is not voided");
-  const client = await getClient(p!.clientId);
-  if (!client) back("The client of this payment no longer exists");
-  const others = (await listPayments()).filter((x) => x.clientId === p!.clientId && x.id !== id);
-  const { maxPayable } = summarizeClient(client!, others);
-  if (p!.amount > maxPayable) {
-    back(`Cannot restore: ${formatINR(p!.amount)} is more than this client can pay now (at most ${formatINR(maxPayable)}).`);
-  }
-  await unvoidPayment(id);
-  await audit(user, "payment.unvoid", "payment", id, `${p!.clientId} ${formatINR(p!.amount)} (was void: ${p!.voidReason})`);
+  await withPaymentLock(async () => {
+    const p = await getPayment(id);
+    if (!p) back("Payment not found");
+    if (p!.status !== "void") back("This payment is not voided");
+    const client = await getClient(p!.clientId);
+    if (!client) back("The client of this payment no longer exists");
+    const others = (await listPayments()).filter((x) => x.clientId === p!.clientId && x.id !== id);
+    const { maxPayable } = summarizeClient(client!, others);
+    if (p!.amount > maxPayable) {
+      back(`Cannot restore: ${formatINR(p!.amount)} is more than this client can pay now (at most ${formatINR(maxPayable)}).`);
+    }
+    await unvoidPayment(id);
+    await audit(user, "payment.unvoid", "payment", id, `${p!.clientId} ${formatINR(p!.amount)} (was void: ${p!.voidReason})`);
+  });
   redirect(`/payments?notice=${encodeURIComponent("Payment restored")}`);
 }

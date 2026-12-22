@@ -44,7 +44,11 @@ export function WhatsAppSender({
         ) : (
           <span className="btn-ghost cursor-not-allowed opacity-50 max-sm:min-h-11 max-sm:w-full">Open WhatsApp</span>
         )}
-        <form action={markSent} className="max-sm:w-full">
+        <form
+          action={markSent}
+          className="max-sm:w-full"
+          onSubmit={(e) => { if (!window.confirm("Mark as sent? Do this only after you pressed Send in WhatsApp.")) e.preventDefault(); }}
+        >
           <input type="hidden" name="id" value={reminderId} />
           <input type="hidden" name="message" value={message} />
           <button type="submit" className="btn-ghost max-sm:min-h-11 max-sm:w-full">I sent it, mark as Sent</button>

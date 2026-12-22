@@ -1,15 +1,18 @@
 import Link from "next/link";
-import { ArrowDownRight, ArrowUpRight, Plus } from "lucide-react";
+import { Activity, ArrowDownRight, ArrowUpRight, Bell, IndianRupee, LogIn, Plus, StickyNote, UserRound } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { listAudit, listClients, listNotes, listPayments, listReminders, listUsers } from "@/lib/db";
-import { groupPaymentsByClient, isLive, summarizeClient } from "@/lib/finance";
+import { expectedForMonth, groupPaymentsByClient, isLive, summarizeClient } from "@/lib/finance";
 import { canViewClient, isManager } from "@/lib/permissions";
 import {
   daysUntil, formatDate, formatDateTime, formatINR, formatMonth, lastMonths, monthIST, round2, todayIST,
 } from "@/lib/utils";
-import { AreaChart, Donut } from "@/components/Charts";
+import { Donut, GroupedBars } from "@/components/Charts";
 import { DueBadge, Empty, PageHeader } from "@/components/ui";
 import { CountText, Reveal } from "@/components/Motion";
+import { Observations } from "@/components/Observations";
+import { buildInsights, followUps as suggestFollowUps } from "@/lib/intel/insights";
+import { actionLabel } from "../activity/labels";
 
 export const metadata = { title: "Dashboard" };
 
@@ -54,6 +57,14 @@ export default async function DashboardPage() {
     m,
     total: round2(validPayments.filter((p) => monthIST(p.paidAt) === m).reduce((s, p) => s + p.amount, 0)),
   }));
+  // Same rule as the revenue reports: fees falling due in each month, set against payments dated in it.
+  const comparison = monthly.map((x) => ({
+    label: formatMonth(x.m).slice(0, 3),
+    full: formatMonth(x.m),
+    expected: round2(clients.reduce((s, c) => s + expectedForMonth(c, x.m), 0)),
+    received: x.total,
+  }));
+  const hasComparison = comparison.some((x) => x.expected > 0 || x.received > 0);
   const collectedPct = totalBilling > 0 ? Math.min(100, Math.round((totalReceived / totalBilling) * 100)) : 0;
   const thisMonth = monthly[monthly.length - 1].total;
   const lastMonth = monthly[monthly.length - 2].total;
@@ -87,6 +98,38 @@ export default async function DashboardPage() {
     .filter((x) => x.s.nextAmount > 0 && x.s.nextDue && x.s.nextDue <= in7)
     .sort((a, b) => a.s.nextDue.localeCompare(b.s.nextDue))
     .slice(0, 8);
+  // Name and link a record only when this user may open it: every list here is already limited to visible clients.
+  const paymentById = new Map(payments.map((p) => [p.id, p]));
+  const reminderById = new Map(reminders.filter((r) => ids.has(r.clientId)).map((r) => [r.id, r]));
+  const timeline = activity.map((a) => {
+    const payment = a.entity === "payment" ? paymentById.get(a.entityId) : undefined;
+    const reminder = a.entity === "reminder" ? reminderById.get(a.entityId) : undefined;
+    const client = a.entity === "client" ? clientName.get(a.entityId) : undefined;
+    const link = payment
+      ? { href: `/payments/${payment.id}/receipt`, label: payment.clientName }
+      : reminder
+        ? { href: `/reminders/${reminder.id}`, label: reminder.clientName }
+        : client
+          ? { href: `/clients/${a.entityId}`, label: client }
+          : null;
+    const kind = a.action.split(".")[0];
+    const Icon = kind === "payment" || kind === "invoice" ? IndianRupee
+      : kind === "client" ? UserRound
+        : kind === "reminder" ? Bell
+          : kind === "note" || kind === "link" ? StickyNote
+            : kind === "login" || kind === "logout" ? LogIn
+              : Activity;
+    return { a, link, Icon };
+  });
+  // Optional intelligence: only observations that the widgets above do not already show.
+  const intel = { clients, payments, reminders: reminders.filter((r) => ids.has(r.clientId)), notes: allNotes.filter((n) => ids.has(n.clientId)) };
+  const toFollow = suggestFollowUps(intel, today).filter((f) => !f.reminder || f.reminder.status !== "Sent").length;
+  const lastRun = manager ? log.find((a) => a.action.startsWith("automation.") && a.action !== "automation.run_started") : undefined;
+  const observations = [
+    ...(manager ? buildInsights(intel, today).filter((i) => !["overdue-concentration", "collections-mtd"].includes(i.id)).map((i) => ({ id: i.id, title: i.title, href: "/intelligence#insights", important: i.tone === "warn" })) : []),
+    ...(toFollow ? [{ id: "follow-ups", title: `${toFollow} follow-up(s) suggested`, href: "/intelligence#follow-ups", important: false }] : []),
+    ...(lastRun ? [{ id: `run-${lastRun.id}`, title: `Latest automation activity: ${actionLabel(lastRun.action)}, ${formatDateTime(lastRun.at)}`, href: "/automations", important: false }] : []),
+  ];
   const dateLabel = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date());
 
   return (
@@ -102,9 +145,10 @@ export default async function DashboardPage() {
         }
       />
 
-      <section aria-label="Financial overview" className="stat-strip mb-4 lg:grid-cols-[1.5fr_1fr_1fr]">
+      <section aria-label="Financial overview" className="stat-strip lg:grid-cols-[1.5fr_1fr_1fr]">
         <div className="p-6 sm:p-8 lg:row-span-2">
-          <p className="eyebrow">Collected this month</p>
+          <p className="eyebrow">Received this month</p>
+          <p className="mt-1 text-xs text-muted">{formatDate(`${today.slice(0, 7)}-01`)} to {formatDate(today)}</p>
           <p className="figure mt-4 text-5xl leading-none sm:text-6xl"><CountText text={formatINR(thisMonth)} /></p>
           <p className="mt-4 flex flex-wrap items-center gap-2 text-sm text-muted">
             {trend !== null && (
@@ -113,21 +157,21 @@ export default async function DashboardPage() {
                 {Math.abs(trend)}%
               </span>
             )}
-            <span>{trend === null ? "No collections last month to compare with" : `against ${formatINR(lastMonth)} in all of last month`}</span>
+            <span>{trend === null ? "Nothing was received last month to compare with" : `against ${formatINR(lastMonth)} in all of last month`}</span>
           </p>
           <div className="mt-8">
             <div className="mb-2 flex justify-between text-xs text-muted">
-              <span>{formatINR(totalReceived)} received of {formatINR(totalBilling)} billed</span>
+              <span>All time, without archived: {formatINR(totalReceived)} received of {formatINR(totalBilling)} billed</span>
               <span className="font-bold text-accent-400">{collectedPct}%</span>
             </div>
-            <div className="meter" role="img" aria-label={`${collectedPct}% of billed money collected`}><span style={{ width: `${collectedPct}%` }} /></div>
+            <div className="meter" role="img" aria-label={`${collectedPct}% of all billed money received`}><span style={{ width: `${collectedPct}%` }} /></div>
           </div>
         </div>
         {[
-          { k: "Outstanding", v: formatINR(totalOutstanding), h: "Billed and not yet received", href: "/clients", tone: "" },
-          { k: "Overdue", v: formatINR(overdueAmount), h: `${overdue.length} client${overdue.length === 1 ? "" : "s"} past the due date`, href: "/clients?status=overdue", tone: overdue.length ? "!text-bad" : "" },
+          { k: "Outstanding", v: formatINR(totalOutstanding), h: `Billed, not yet received · as of ${formatDate(today)}`, href: "/clients", tone: "" },
+          { k: "Overdue", v: formatINR(overdueAmount), h: `${overdue.length} client${overdue.length === 1 ? "" : "s"} past the due date today`, href: "/clients?status=overdue", tone: overdue.length ? "!text-bad" : "" },
           { k: "Due today", v: String(dueToday.length), h: dueToday.length ? `${formatINR(round2(dueToday.reduce((a, x) => a + x.s.nextAmount, 0)))} expected` : "Nothing falls due today", href: "/clients", tone: "" },
-          { k: "Clients", v: String(activeCount), h: `active of ${clients.length}${manager ? ` · ${users.filter((u) => u.status === "active").length} team members` : ""}`, href: "/clients", tone: "" },
+          { k: "Clients", v: String(activeCount), h: `active today, of ${clients.length}${manager ? ` · ${users.filter((u) => u.status === "active").length} team members` : ""}`, href: "/clients", tone: "" },
         ].map((x) => (
           <Link key={x.k} href={x.href} className="group p-5 transition-colors hover:!bg-ink-850">
             <p className="text-xs font-semibold text-muted group-hover:text-accent-400">{x.k}</p>
@@ -137,17 +181,22 @@ export default async function DashboardPage() {
         ))}
       </section>
 
+      <div className="flex flex-col">
       <div className="mt-4 grid gap-4 xl:grid-cols-[1.6fr_1fr]">
-        <section className="card p-6" aria-labelledby="rev">
+        <section className="card min-w-0 p-6" aria-labelledby="rev">
           <div className="mb-4 flex items-baseline justify-between gap-3">
-            <h2 id="rev" className="display text-lg">Collection trend</h2>
-            <span className="text-xs text-muted">Last 6 months</span>
+            <h2 id="rev" className="display text-lg">Expected vs received</h2>
+            <span className="text-xs text-muted">{formatMonth(months[0])} to {formatMonth(months[months.length - 1])}</span>
           </div>
-          <AreaChart title="Payments received per month" data={monthly.map((x) => ({ label: formatMonth(x.m).slice(0, 3), value: x.total }))} />
+          <p className="mb-2 text-xs text-muted">Expected: fees falling due in the month. Received: payments dated in the month. The current month is still open.</p>
+          {hasComparison
+            ? <GroupedBars title="Expected and received per month, last 6 months" data={comparison} />
+            : <Empty title="Nothing to chart yet" hint="Fees falling due and recorded payments appear here." />}
         </section>
 
         <section className="card p-6" aria-labelledby="age">
           <h2 id="age" className="display text-lg">Overdue by age</h2>
+          <p className="text-xs text-muted">As of {formatDate(today)}</p>
           <p className="mb-5 mt-1 text-sm text-muted">{overdue.length ? `${formatINR(overdueAmount)} is past its due date` : "Nothing is overdue"}</p>
           <ul className="space-y-5">
             {ages.map((a) => (
@@ -163,13 +212,14 @@ export default async function DashboardPage() {
         </section>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+      <div className="order-first mt-4 grid gap-4 xl:order-none xl:grid-cols-[1.6fr_1fr]">
         <Reveal className="h-full">
           <section className="card h-full p-6" aria-labelledby="up">
-            <div className="mb-3 flex items-baseline justify-between gap-3">
-              <h2 id="up" className="display text-lg">Dues needing attention</h2>
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 id="up" className="display text-lg">Upcoming collections</h2>
               <Link href="/clients?status=overdue" className="text-xs font-semibold text-accent-400 hover:underline">All overdue</Link>
             </div>
+            <p className="mb-3 text-xs text-muted">Overdue and due up to {formatDate(in7)}, oldest first</p>
             {dueSoon.length === 0 ? <Empty title="Nothing due soon" hint="Clients with a due date in the next 7 days appear here." /> : (
               <ul className="divide-y divide-line-soft">
                 {dueSoon.map(({ c, s }) => (
@@ -226,6 +276,8 @@ export default async function DashboardPage() {
         </div>
       </div>
 
+      </div>
+
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <Reveal className="h-full">
           <section className="card h-full p-6" aria-labelledby="act">
@@ -233,13 +285,16 @@ export default async function DashboardPage() {
               <h2 id="act" className="display text-lg">Recent activity</h2>
               <Link href="/activity" className="text-xs font-semibold text-accent-400 hover:underline">View all</Link>
             </div>
-            {activity.length === 0 ? <p className="text-sm text-muted">Nothing yet.</p> : (
-              <ol className="relative space-y-4 border-l border-line-soft pl-4">
-                {activity.map((a) => (
-                  <li key={a.id} className="relative text-sm">
-                    <span aria-hidden className="absolute -left-[19px] top-1.5 size-1.5 rounded-full bg-accent-400" />
-                    <p className="font-semibold capitalize text-strong">{a.action.replace(/[._]/g, " ")}</p>
-                    <p className="text-xs text-muted">{a.userName} · {formatDateTime(a.at)}</p>
+            {timeline.length === 0 ? <p className="text-sm text-muted">Nothing yet.</p> : (
+              <ol className="space-y-4">
+                {timeline.map(({ a, link, Icon }) => (
+                  <li key={a.id} className="flex gap-3 text-sm">
+                    <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full border border-line-soft text-muted"><Icon className="size-4" /></span>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-strong">{actionLabel(a.action)}</p>
+                      {link && <Link href={link.href} className="block truncate text-accent-400 hover:underline">{link.label}</Link>}
+                      <p className="text-xs text-muted">{a.userName || "-"} · <time dateTime={a.at}>{formatDateTime(a.at)}</time></p>
+                    </div>
                   </li>
                 ))}
               </ol>
@@ -271,11 +326,12 @@ export default async function DashboardPage() {
 
         <Reveal className="h-full" delay={120}>
           <section className="card h-full p-6" aria-labelledby="mth">
-            <h2 id="mth" className="display mb-4 text-lg">How clients pay</h2>
+            <h2 id="mth" className="display text-lg">How clients pay</h2>
+            <p className="mb-4 text-xs text-muted">Received in the last 6 months</p>
             {slices.length === 0 ? <Empty title="No payments yet" hint="Record a payment to see the split." /> : <Donut title="Received by payment method, last 6 months" data={slices} />}
             {topClients.length > 0 && (
               <>
-                <h3 className="eyebrow mb-3 mt-6 border-t border-line-soft pt-5">Top clients</h3>
+                <h3 className="eyebrow mb-3 mt-6 border-t border-line-soft pt-5">Top clients · all time</h3>
                 <ul className="space-y-2 text-sm">
                   {topClients.slice(0, 3).map(({ c, s: cs }) => (
                     <li key={c.id} className="flex justify-between gap-3">
@@ -289,6 +345,13 @@ export default async function DashboardPage() {
           </section>
         </Reveal>
       </div>
+      <section className="card mt-5 p-6" aria-labelledby="obs">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <h2 id="obs" className="display text-lg">Observations</h2>
+          <Link href="/intelligence" className="btn-ghost">Open intelligence</Link>
+        </div>
+        <Observations items={observations} day={today} />
+      </section>
     </>
   );
 }

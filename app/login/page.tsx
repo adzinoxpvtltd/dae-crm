@@ -7,6 +7,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { Field } from "@/components/ui";
 import { loginAction } from "./actions";
 import { PasswordInput } from "@/components/PasswordInput";
+import { LoginMotion } from "@/components/LoginMotion";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Sign in" };
@@ -24,7 +25,7 @@ export default async function LoginPage() {
     <main className="relative grid min-h-screen content-start lg:grid-cols-[1.15fr_1fr] lg:content-stretch">
       <div className="absolute right-4 top-4 z-10"><ThemeToggle /></div>
 
-      <section className="flex min-w-0 flex-col border-b border-line-soft px-6 pb-7 pt-5 sm:px-10 lg:justify-between lg:gap-12 lg:border-b-0 lg:border-r lg:bg-ink-900 lg:p-12 xl:p-16">
+      <section className="relative isolate flex min-w-0 flex-col border-b border-line-soft px-6 pb-7 pt-5 sm:px-10 lg:justify-between lg:gap-12 lg:border-b-0 lg:border-r lg:bg-ink-900 lg:p-12 xl:p-16">
         <div className="flex min-h-10 items-center pr-12"><Logo width={84} /></div>
 
         <div className="page-enter mt-8 max-w-xl lg:mt-0">
@@ -46,6 +47,7 @@ export default async function LoginPage() {
         </div>
 
         <p className="hidden text-xs text-muted lg:block">Access is by invitation only.</p>
+        <LoginMotion />
       </section>
 
       <section className="flex min-w-0 items-start justify-center px-6 py-10 sm:px-10 lg:items-center lg:py-20">

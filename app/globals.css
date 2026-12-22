@@ -9,7 +9,7 @@
   --ink-900: #101318;   /* navigation, wells */
   --ink-850: #15191f;   /* raised */
   --ink-800: #191e25;   /* panels */
-  --ink-700: #222831;   /* hover, chips */
+  --ink-700: #1b2028;   /* hover, chips */
   --line: #363b45;      /* control borders */
   --line-soft: #292d34; /* panel rules */
   --strong: #f2f0eb;
@@ -39,6 +39,29 @@
   --chart-3: #8fb0cf;
   --chart-4: #7cc4a0;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Semantic names. They point at the values above, so each theme only has to set those. */
+  --background: var(--ink-950);
+  --surface: var(--ink-900);
+  --surface-elevated: var(--ink-850);
+  --surface-card: var(--ink-800);
+  --surface-interactive: var(--ink-700);
+  --border: var(--line-soft);
+  --border-strong: var(--line);
+  --foreground: var(--strong);
+  --foreground-secondary: var(--muted);
+  --foreground-muted: var(--faint);
+  --accent: var(--accent-400);
+  --accent-hover: var(--accent-300);
+  --accent-muted: var(--accent-700);
+  --success: var(--ok);
+  --warning: var(--warn);
+  --danger: var(--bad);
+  --information: var(--info);
+  --focus-ring: var(--accent-400);
+  --sidebar: var(--ink-900);
+  --header: color-mix(in srgb, var(--ink-950) 90%, transparent);
+  --overlay: rgb(3 4 6 / 0.72);
 }
 
 :root[data-theme="light"] {
@@ -75,6 +98,7 @@
   --chart-2: #b3ab9b;
   --chart-3: #4c7299;
   --chart-4: #3d8a64;
+  --overlay: rgb(40 34 22 / 0.45);
 }
 
 @media print {
@@ -108,6 +132,9 @@
   --color-violet: var(--violet);
   --color-cyan: var(--cyan);
   --color-on-accent: var(--on-accent);
+  --color-sidebar: var(--sidebar);
+  --color-header: var(--header);
+  --color-elevated: var(--surface-elevated);
   --font-sans: var(--font-ui), ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
   --font-display: var(--font-serif), ui-serif, Georgia, serif;
   --radius-xl: 0.5rem;
@@ -128,7 +155,7 @@ body {
 
 ::selection { background: color-mix(in srgb, var(--accent-500) 35%, transparent); color: var(--strong); }
 * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-:focus-visible { outline: 2px solid var(--accent-400); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 /* ---------- Type ---------- */
 .display { font-family: var(--font-display); font-weight: 500; letter-spacing: -0.015em; color: var(--strong); }
@@ -159,9 +186,10 @@ body {
   .card-hover:hover { border-color: color-mix(in srgb, var(--accent-400) 45%, var(--line-soft)); transform: translateY(-1px); }
   .label { @apply mb-1.5 block text-xs font-semibold text-muted; letter-spacing: 0.01em; }
   .input {
-    @apply w-full rounded-xl border border-line bg-ink-900 px-3.5 py-2.5 text-base text-strong placeholder:text-muted outline-none transition focus:border-accent-400 sm:text-sm;
+    @apply w-full rounded-xl border bg-ink-900 px-3.5 py-2.5 text-base text-strong placeholder:text-muted outline-none transition focus:border-accent-400 sm:text-sm;
   }
-  .input:hover:not(:focus) { border-color: var(--faint); }
+  .input { border-color: var(--faint); }
+  .input:hover:not(:focus):not([aria-invalid="true"]) { border-color: var(--muted); }
   .input:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-400) 20%, transparent); }
   .input[aria-invalid="true"] { @apply border-bad; }
   .btn-primary {
@@ -207,7 +235,6 @@ body {
 @keyframes bell-ring { 0%, 8%, 100% { transform: rotate(0); } 2% { transform: rotate(12deg); } 4% { transform: rotate(-10deg); } 6% { transform: rotate(6deg); } }
 @keyframes err-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @keyframes toast-bar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-@keyframes ambient { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-8vw, 6vh, 0); } }
 
 .route-enter { animation: fade-up 0.28s var(--ease) both; }
 .page-enter { animation: fade-up 0.4s var(--ease) both; }
@@ -231,7 +258,6 @@ body {
 .ambient::before {
   content: ""; position: absolute; width: 90vw; height: 70vh; top: -35vh; right: -20vw; border-radius: 50%;
   background: radial-gradient(closest-side, var(--ambient), transparent);
-  animation: ambient 28s ease-in-out infinite alternate;
 }
 
 /* ---------- Shell ---------- */
@@ -240,22 +266,23 @@ html[data-sidebar="collapsed"] { --sb: 4.75rem; }
 .sb { width: var(--sb); transition: width 0.3s var(--ease); }
 @media (min-width: 1024px) { .sb-offset { padding-left: var(--sb); transition: padding-left 0.3s var(--ease); } }
 .nav-pill { top: 0; transition: transform 0.4s var(--ease), height 0.25s ease; }
-.sb-tip { display: none; }
 html[data-sidebar="collapsed"] .sb .sb-label { display: none; }
 html[data-sidebar="collapsed"] .sb .sb-mini { display: block; }
 html[data-sidebar="collapsed"] .sb .sb-rule { display: block; }
 html[data-sidebar="collapsed"] .sb .sb-row { justify-content: center; }
-html[data-sidebar="collapsed"] .sb nav { overflow: visible; }
 html[data-sidebar="collapsed"] .sb nav > div { margin-bottom: 0.6rem; }
 html[data-sidebar="collapsed"] .sb nav a { justify-content: center; padding-inline: 0; }
-html[data-sidebar="collapsed"] .sb nav a .sb-tip {
-  display: block; position: absolute; left: calc(100% + 14px); top: 50%; z-index: 60; white-space: nowrap; pointer-events: none;
-  padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--strong);
-  background: var(--ink-850); border: 1px solid var(--line); box-shadow: var(--shadow-pop);
-  opacity: 0; transform: translate(-6px, -50%); transition: opacity 0.15s ease, transform 0.15s ease;
+.rail-tip {
+  position: fixed; left: calc(var(--sb) + 10px); z-index: 60; transform: translateY(-50%); white-space: nowrap; pointer-events: none;
+  padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--foreground);
+  background: var(--surface-elevated); border: 1px solid var(--border-strong); box-shadow: var(--shadow-pop); animation: fade-in 0.15s ease both;
 }
-html[data-sidebar="collapsed"] .sb nav a:hover .sb-tip,
-html[data-sidebar="collapsed"] .sb nav a:focus-visible .sb-tip { opacity: 1; transform: translate(0, -50%); }
+/* A fine champagne line under the brand. */
+.brand-rule { border-bottom: 1px solid var(--border); }
+.brand-rule::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 3rem; height: 1px; background: var(--accent-muted); }
+.brand-rule { position: relative; }
+dialog.drawer[open] { animation: sheet-up 0.32s var(--ease) both; max-width: min(100%, 36rem); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.22s; }
 
 /* ---------- Controls ---------- */
 select.input {
@@ -299,8 +326,47 @@ dialog::backdrop { animation: fade-in 0.2s both; }
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  .ambient::before { animation: none !important; }
 }
 
 /* The command search field already sits in a framed dialog. */
 .bare:focus-visible { outline: none; }
+
+/* Grid columns inside the workspace may shrink below their content, so long names truncate instead of widening the page. */
+#content .grid > * { min-width: 0; }
+
+/* ---------- Cinematic sign-in background (HyperFrames render) ---------- */
+.cine { display: none; }
+@media (min-width: 1024px) {
+  :root:not([data-theme="light"]) .cine {
+    display: block; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0.8;
+    background: url("/motion/login-poster.jpg") right bottom / cover no-repeat;
+    mix-blend-mode: screen; /* the render is on pure black, which this makes invisible */
+  }
+  .cine video { width: 100%; height: 100%; object-fit: cover; object-position: right bottom; }
+}
+
+/* ---------- Module motion ----------
+   One short entrance per family of pages. "backwards" fill leaves hover transforms free afterwards,
+   and nothing here blocks a click. */
+#content header { position: relative; }
+#content header.border-b::after {
+  content: ""; position: absolute; left: 0; bottom: -1px; width: 6rem; height: 1px; transform-origin: left;
+  background: linear-gradient(90deg, var(--accent-400), transparent); animation: grow-x 0.6s var(--ease) 0.1s backwards;
+}
+@keyframes wipe-in { from { opacity: 0.2; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+@keyframes slide-in { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+@keyframes drop-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+/* overview: cards rise */
+#content[data-module="dashboard"] .card { animation: fade-up 0.45s var(--ease) backwards; }
+/* people: slide in from the side */
+#content:is([data-module="clients"], [data-module="team"]) .card { animation: slide-in 0.35s var(--ease) backwards; }
+/* money: ledger wipe */
+#content:is([data-module="payments"], [data-module="reports"]) .card { animation: wipe-in 0.45s var(--ease) backwards; }
+/* queue and history: drop into place */
+#content:is([data-module="reminders"], [data-module="activity"]) .card { animation: drop-in 0.35s var(--ease) backwards; }
+/* system pages: a quiet fade */
+#content:is([data-module="settings"], [data-module="account"], [data-module="backup"]) .card { animation: fade-in 0.3s ease backwards; }
+/* intelligence: quiet rise, like the overview */
+#content:is([data-module="intelligence"], [data-module="automations"]) .card { animation: fade-up 0.35s var(--ease) backwards; }
+@media print { #content .card { animation: none !important; clip-path: none !important; } .cine { display: none !important; } }
+

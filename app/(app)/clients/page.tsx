@@ -72,7 +72,18 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   const overdueN = filtered.filter((x) => x.s.state === "Overdue").length;
   const p = paginate(rows, Number(sp.page) || 1);
   const params = { q: sp.q, status: sp.status, stage: sp.stage, sort: sp.sort, dir: sp.dir };
-  const emptyAction = <Link href="/clients/new" className="btn-primary"><Plus className="size-4" aria-hidden /> Add client</Link>;
+  const filtering = Boolean(q || status || stage);
+  const clearHref = sp.sort ? `/clients?${new URLSearchParams({ sort: sp.sort, dir: sp.dir ?? "desc" })}` : "/clients";
+  const emptyAction = filtering
+    ? <Link href={clearHref} className="btn-ghost min-h-11">Clear search and filters</Link>
+    : <Link href="/clients/new" className="btn-primary"><Plus className="size-4" aria-hidden /> Add client</Link>;
+  const sortHref = (field: string) => {
+    const next = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) if (v) next.set(k, v);
+    next.set("sort", field);
+    next.set("dir", sp.sort === field && sp.dir === "asc" ? "desc" : "asc");
+    return `/clients?${next}`;
+  };
 
   return (
     <>
@@ -103,7 +114,10 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         </div>
       </section>
 
-      <form className="card mb-4 grid grid-cols-2 gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_150px_150px_auto]" role="search">
+      {/* Keyed by the query so the fields reset when search and filters are cleared. */}
+      <form key={`${q}|${status}|${stage}`} className="card mb-4 grid grid-cols-2 gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_150px_150px_auto]" role="search">
+        {sp.sort && <input type="hidden" name="sort" value={sp.sort} />}
+        {sp.sort && sp.dir && <input type="hidden" name="dir" value={sp.dir} />}
         <div className="relative col-span-2 min-w-0 sm:col-span-1">
           <label htmlFor="q" className="sr-only">Search clients</label>
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
@@ -131,12 +145,29 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
           </select>
         </div>
         <button type="submit" className="btn-ghost col-span-2 min-h-11 sm:col-span-1">Filter</button>
+        {filtering && (
+          <p className="col-span-full flex flex-wrap items-center gap-x-3 text-xs text-muted">
+            <span role="status">{filtered.length} matching {filtered.length === 1 ? "client" : "clients"}</span>
+            <Link href={clearHref} className="inline-flex min-h-11 items-center font-semibold text-accent-400 hover:underline md:min-h-8">Clear search and filters</Link>
+          </p>
+        )}
       </form>
 
       {p.rows.length === 0 ? (
-        <div className="card"><Empty title="No clients found" hint="Add your first client or change the search and filters." action={emptyAction} /></div>
+        <div className="card"><Empty title={filtering ? "No matching clients" : "No clients yet"} hint={filtering ? "Try a different name, mobile number or filter." : "Add your first client to get started."} action={emptyAction} /></div>
       ) : (
         <>
+          {/* Phones have no column headers, so sorting is offered here */}
+          <nav aria-label="Sort clients" className="mb-3 flex flex-wrap items-center gap-1 text-xs md:hidden">
+            <span className="mr-1 text-muted">Sort</span>
+            {[["name", "Name"], ["due", "Next due"], ["outstanding", "Outstanding"]].map(([field, label]) => (
+              <Link key={field} href={sortHref(field)} aria-current={sp.sort === field ? "true" : undefined}
+                className={`inline-flex min-h-11 items-center rounded-lg border px-3 font-semibold ${sp.sort === field ? "border-line text-accent-400" : "border-transparent text-muted"}`}>
+                {label}{sp.sort === field ? (sp.dir === "asc" ? " ↑" : " ↓") : ""}
+              </Link>
+            ))}
+          </nav>
+
           {/* Phones: one card per client */}
           <ul className="space-y-3 md:hidden">
             {p.rows.map(({ c, s }) => (

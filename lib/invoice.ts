@@ -213,6 +213,11 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
     if (cur) lines.push(cur);
     return lines;
   };
+  /** Wrapped lines, at most `max`: anything left over goes into the last line, where `text` shrinks or cuts it. */
+  const block = (raw: string, bold: boolean, size: number, maxWidth: number, max: number): string[] => {
+    const l = wrap(raw, bold, size, maxWidth);
+    return l.length > max ? [...l.slice(0, max - 1), l.slice(max - 1).join(" ")] : l;
+  };
 
   // Header: deep gradient band, transparent brand mark, brand-gradient edge
   gradientRect(page, 0, H - 128, 595, 128, [[0.031, 0.039, 0.051], [0.063, 0.075, 0.094], [0.098, 0.118, 0.145]], 32);
@@ -225,8 +230,13 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
   } catch {
     /* the logo file is missing: the business name below still identifies the invoice */
   }
-  text(st.businessName.toUpperCase(), left, H - 84, 13, true, rgb(1, 1, 1), 250);
-  layout.headerLines.slice(0, 2).forEach((line, i) => text(line, left, H - 99 - i * 12, 9, false, HEADER_TEXT, 250));
+  // A long business name takes two smaller lines instead of being cut off.
+  const oneLine = measure(st.businessName.toUpperCase(), 13, true, f) <= 250;
+  const nameLines = oneLine ? [st.businessName.toUpperCase()] : block(st.businessName.toUpperCase(), true, 10.5, 250, 2);
+  const nameTop = nameLines.length > 1 ? H - 79 : H - 84;
+  nameLines.forEach((l, i) => text(l, left, nameTop - i * 13, oneLine ? 13 : 10.5, true, rgb(1, 1, 1), 250));
+  const contactTop = nameTop - (nameLines.length - 1) * 13 - 15;
+  layout.headerLines.slice(0, 2).forEach((line, i) => text(line, left, contactTop - i * (nameLines.length > 1 ? 11 : 12), 9, false, HEADER_TEXT, 250));
   roundRect(page, right - 190, H - 52, 190, 22, 11, { color: rgb(1, 1, 1), border: rgb(1, 1, 1) });
   const pill = fit(layout.title, true, 8.5, 172);
   draw(pill.t, right - 95 - measure(pill.t, pill.sz, true, f) / 2, H - 45, pill.sz, true, ACCENT);
@@ -241,8 +251,16 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
   const cardTop = H - 158;
   const gap = 14;
   const cw = (right - left - gap) / 2;
-  const billH = 48 + (layout.billTo.length - 1) * 13 + 17;
-  const detH = 46 + layout.details.length * 15;
+  // Long values wrap inside their card, and both cards grow to the taller of the two.
+  const billRows = layout.billTo.map((l, i) => block(l, i === 0, i === 0 ? 13 : 9.5, cw - 28, 3));
+  // A value too long for its column moves below the label and uses the full card width.
+  const detailRows = layout.details.map(([k, v]) => {
+    const stacked = wrap(v, true, 9, cw - 28 - 98).length > 2;
+    const lines = stacked ? block(v, true, 9, cw - 28, 8) : wrap(v, true, 9, cw - 28 - 98);
+    return { k, stacked, lines, h: 15 + (lines.length - (stacked ? 0 : 1)) * 11 };
+  });
+  const billH = 43 + billRows.reduce((h, lines, i) => h + lines.length * (i === 0 ? 15 : 12) + (i === 0 ? 3 : 1), 0);
+  const detH = 46 + detailRows.reduce((h, r) => h + r.h, 0);
   const ch = Math.max(billH, detH, 86);
   roundRect(page, left, cardTop - ch, cw, ch, 10, { color: ZEBRA, border: LINE, borderWidth: 0.7 });
   roundRect(page, left + cw + gap, cardTop - ch, cw, ch, 10, { color: ZEBRA, border: LINE, borderWidth: 0.7 });
@@ -250,18 +268,21 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
   page.drawRectangle({ x: left + cw + gap + 14, y: cardTop - 10, width: 18, height: 2, color: ACCENT });
   text("BILLED TO", left + 14, cardTop - 26, 8, true, MUTED);
   let by = cardTop - 46;
-  layout.billTo.forEach((l, i) => {
-    text(l, left + 14, by, i === 0 ? 13 : 9.5, i === 0, i === 0 ? INK : MUTED, cw - 28);
-    by -= i === 0 ? 18 : 13;
+  billRows.forEach((lines, i) => {
+    lines.forEach((l) => {
+      text(l, left + 14, by, i === 0 ? 13 : 9.5, i === 0, i === 0 ? INK : MUTED, cw - 28);
+      by -= i === 0 ? 15 : 12;
+    });
+    by -= i === 0 ? 3 : 1;
   });
   if (layout.details.length) {
     const dx = left + cw + gap + 14;
     text("DETAILS", dx, cardTop - 26, 8, true, MUTED);
     let dy = cardTop - 44;
-    for (const [k, v] of layout.details) {
+    for (const { k, stacked, lines, h } of detailRows) {
       text(k, dx, dy, 8.5, false, MUTED, 92);
-      text(v, dx + 98, dy, 9, true, INK, cw - 28 - 98);
-      dy -= 15;
+      lines.forEach((l, n) => text(l, stacked ? dx : dx + 98, dy - (stacked ? n + 1 : n) * 11, 9, true, INK, stacked ? cw - 28 : cw - 28 - 98));
+      dy -= h;
     }
   }
 
@@ -317,12 +338,18 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
 
   if (layout.stamp) {
     const [r, g, b] = layout.stamp.color;
-    page.drawText(layout.stamp.text, { x: left + 20, y: y + th - 20, size: 46, font: f.bold, color: rgb(r, g, b), opacity: 0.22, rotate: degrees(12) });
+    page.drawText(layout.stamp.text, { x: left + 20, y: y + th - 62, size: 46, font: f.bold, color: rgb(r, g, b), opacity: 0.22, rotate: degrees(12) });
   }
+
+  // A long refund policy gets the full width and a taller box, so it is never cut off mid-sentence.
+  const shortRp = wrap(st.refundPolicy, true, 9, 236);
+  const longRp = shortRp.length > 2;
+  const rp = longRp ? block(st.refundPolicy, true, 8.5, right - left - 112, 4) : shortRp;
+  const rpH = longRp ? Math.max(28, rp.length * 10 + 8) : 28;
 
   // Pay by UPI box
   if (layout.pay) {
-    const boxY = 118;
+    const boxY = Math.max(118, 76 + rpH + 8);
     roundRect(page, left, boxY, right - left, 116, 12, { color: ZEBRA, border: LINE, borderWidth: 0.8 });
     page.drawRectangle({ x: left, y: boxY + 18, width: 3, height: 80, color: ACCENT });
     text("PAY BY UPI", left + 16, boxY + 94, 9, true, MUTED);
@@ -335,23 +362,30 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
   }
 
   // Refund policy (printed on every invoice and receipt)
-  roundRect(page, left, 76, right - left, 28, 8, { color: ACCENT_SOFT, border: LINE, borderWidth: 0.6 });
-  text("REFUND POLICY", left + 12, 86, 8, true, ACCENT);
-  const rp = wrap(st.refundPolicy, true, 9, 236).slice(0, 2);
-  rp.forEach((l, k) => draw(l, left + 100, (rp.length > 1 ? 91 : 86) - k * 11, 9, true, INK));
-  textRight("Terms and monthly plan schedule: see page 2", 86, 8, false, MUTED, right - 12, 190);
+  roundRect(page, left, 76, right - left, rpH, 8, { color: ACCENT_SOFT, border: LINE, borderWidth: 0.6 });
+  text("REFUND POLICY", left + 12, 76 + rpH / 2 - 4, 8, true, ACCENT);
+  if (longRp) {
+    const top = 76 + rpH / 2 + (rp.length - 1) * 5 - 3;
+    rp.forEach((l, k) => text(l, left + 100, top - k * 10, 8.5, true, INK, right - left - 112));
+  } else {
+    rp.forEach((l, k) => draw(l, left + 100, (rp.length > 1 ? 91 : 86) - k * 11, 9, true, INK));
+    textRight("Terms and monthly plan schedule: see page 2", 86, 8, false, MUTED, right - 12, 190);
+  }
 
   // Footer
   gradientRect(page, left, 65, right - left, 1.5, BRAND_STOPS, 48);
-  text(layout.footer, left, 50, 9, false, MUTED, right - left);
-  text("This is a computer generated document and needs no signature.", left, 37, 8, false, MUTED);
+  const footer = block(layout.footer, false, 9, right - left - 70, 2);
+  footer.forEach((l, k) => text(l, left, 52 - k * 11, 9, false, MUTED, right - left - 70));
+  text("This is a computer generated document and needs no signature.", left, footer.length > 1 ? 28 : 37, 8, false, MUTED);
 
   // ---- Page 2 (and following pages if the terms are long): terms and the monthly plan schedule
   page = doc.addPage([595, 842]);
   gradientRect(page, 0, H - 70, 595, 70, [[0.031, 0.039, 0.051], [0.063, 0.075, 0.094], [0.098, 0.118, 0.145]], 32);
   gradientRect(page, 0, H - 74, 595, 4, BRAND_STOPS, 60);
-  text(st.businessName.toUpperCase(), left, H - 34, 14, true, rgb(1, 1, 1), 300);
-  text(`Terms for ${layout.number}`, left, H - 52, 9, false, HEADER_TEXT, 300);
+  const termsName = block(st.businessName.toUpperCase(), true, 12, 270, 2);
+  if (termsName.length > 1) termsName.forEach((l, k) => text(l, left, H - 28 - k * 14, 12, true, rgb(1, 1, 1), 270));
+  else text(st.businessName.toUpperCase(), left, H - 34, 14, true, rgb(1, 1, 1), 300);
+  text(`Terms for ${layout.number}`, left, termsName.length > 1 ? H - 58 : H - 52, 9, false, HEADER_TEXT, 300);
   textRight("TERMS & MONTHLY PLAN SCHEDULE", H - 34, 9, true, rgb(0.84, 0.753, 0.604), right, 230);
 
   let y2 = H - 108;

@@ -7,6 +7,7 @@ import { ChevronRight } from "lucide-react";
 const LABELS: Record<string, string> = {
   dashboard: "Dashboard", clients: "Clients", payments: "Payments", reminders: "Reminders", reports: "Reports",
   team: "Team", activity: "Activity", settings: "Settings", backup: "Backup", account: "Account",
+  intelligence: "Intelligence", automations: "Automations",
   new: "New", edit: "Edit", import: "Import", receipt: "Receipt",
 };
 

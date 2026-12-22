@@ -1,7 +1,8 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { appendRow, appendRows, deleteRows, readTab, readTabFresh, updateCells, updateRow, type Row, type StoredRow } from "./sheets";
-import { invoiceNumber, nextInvoiceNumber } from "./invoice-number";
+import { invoiceNumber, nextInvoiceNumber, parseInvoiceNo } from "./invoice-number";
+import { normalizeDate } from "./import";
 import { resolveSettings } from "./settings-core";
 import { after } from "next/server";
 import { parsePauses, parseRateHistory } from "./finance";
@@ -20,8 +21,9 @@ import type {
 export const newId = (prefix: string) => `${prefix}-${randomUUID().slice(0, 8).toUpperCase()}`;
 export const nowIso = () => new Date().toISOString();
 
-const num = (v: string) => {
-  const n = Number(v);
+/** Money typed by hand into the sheet ("15,000", "₹15000") must not silently turn into zero. */
+export const num = (v: string) => {
+  const n = Number(String(v ?? "").replace(/₹|Rs\.?|[,\s]/gi, ""));
   return Number.isFinite(n) ? n : 0;
 };
 
@@ -30,6 +32,7 @@ async function findById(tab: TabName, id: string): Promise<StoredRow | undefined
 }
 
 async function patchById(tab: TabName, id: string, patch: Row): Promise<boolean> {
+  return withLock("rows", async () => {
   // Fresh read: the row number must be exact. Only the cells that really change are written, so a
   // concurrent edit of another field of the same record is not overwritten with an old copy.
   const found = (await readTabFresh(tab)).find((r) => r.data.id === id);
@@ -38,11 +41,12 @@ async function patchById(tab: TabName, id: string, patch: Row): Promise<boolean>
   for (const [k, v] of Object.entries(patch)) if (found.data[k] !== v) changes[k] = v;
   await updateCells(tab, found.row, changes);
   return true;
+  });
 }
 
 /** Runs tasks one after another per key, so check-then-write sequences on this server cannot interleave. */
 const locks = new Map<string, Promise<unknown>>();
-async function withLock<T>(key: string, task: () => Promise<T>): Promise<T> {
+export async function withLock<T>(key: string, task: () => Promise<T>): Promise<T> {
   const prev = locks.get(key) ?? Promise.resolve();
   const run = prev.catch(() => undefined).then(task);
   locks.set(key, run);
@@ -128,7 +132,9 @@ const toClient = (r: Row): Client => ({
   id: r.id, name: r.name, mobile: r.mobile, whatsapp: r.whatsapp, email: r.email,
   business: r.business, service: r.service, totalAmount: num(r.totalAmount),
   billingType: r.billingType === "monthly" ? "monthly" : "one-time", monthlyAmount: num(r.monthlyAmount),
-  setupAt: r.setupAt, dueDate: r.dueDate, assignedTo: r.assignedTo, notes: r.notes,
+  setupAt: r.setupAt,
+  // Only a real date drives billing. A hand-typed "12-05-2026" is read as DD-MM-YYYY, never as year 12.
+  dueDate: normalizeDate(r.dueDate ?? ""), assignedTo: r.assignedTo, notes: r.notes,
   status: CLIENT_STATUSES.includes(r.status as ClientStatus) ? (r.status as ClientStatus) : "active",
   createdBy: r.createdBy, createdAt: r.createdAt, updatedAt: r.updatedAt,
   rateHistory: parseRateHistory(r.rateHistory), pauses: parsePauses(r.pauses),
@@ -391,10 +397,7 @@ export async function audit(
 ): Promise<void> {
   const write = async () => {
     try {
-      await appendRow("AuditLog", {
-        id: newId("LOG"), at: nowIso(), userId: actor?.id ?? "", userName: actor?.name ?? "",
-        action, entity, entityId, detail: detail.slice(0, 500),
-      });
+      await auditNow(actor, action, entity, entityId, detail);
     } catch (e) {
       console.error("audit log write failed", e instanceof Error ? e.message : "unknown");
     }
@@ -404,6 +407,23 @@ export async function audit(
   } catch {
     await write(); // scripts and tests have no request to wait for
   }
+}
+
+/**
+ * Writes the entry before returning. For entries the next step reads back:
+ * automation decisions, run locks and AI usage limits. Throws when the write fails.
+ */
+export async function auditNow(
+  actor: { id: string; name: string } | null,
+  action: string,
+  entity: string,
+  entityId: string,
+  detail = "",
+): Promise<void> {
+  await appendRow("AuditLog", {
+    id: newId("LOG"), at: nowIso(), userId: actor?.id ?? "", userName: actor?.name ?? "",
+    action, entity, entityId, detail: detail.slice(0, 500),
+  });
 }
 
 export async function listAudit(): Promise<AuditEntry[]> {
@@ -439,6 +459,9 @@ export async function saveSettings(values: Record<string, string>, by: string): 
  * Refuses if the client still has valid payments (void them first), so money records are never lost by accident.
  */
 export async function deleteClientForever(id: string): Promise<{ notes: number; reminders: number; payments: number }> {
+  // Same lock as cell updates: deleting rows moves the rows below, so no other write may be in flight.
+  // "payments" first, so a payment being recorded right now cannot write to a row that is about to move.
+  return withLock("payments", () => withLock("rows", async () => {
   const [payments, notes, reminders, clients] = await Promise.all([
     readTabFresh("Payments"), readTabFresh("Notes"), readTabFresh("Reminders"), readTabFresh("Clients"),
   ]);
@@ -448,6 +471,18 @@ export async function deleteClientForever(id: string): Promise<{ notes: number; 
   }
   const clientRow = clients.find((r) => r.data.id === id);
   if (!clientRow) throw new UserError("Client not found");
+  // Deleting the highest issued invoice number would hand the same number to the next payment.
+  const highest = new Map<string, number>();
+  const all = payments.map((r) => toPayment(r.data));
+  const prefix = resolveSettings(Object.fromEntries((await readTabFresh("Settings")).map((r) => [r.data.key, r.data.value]))).invoicePrefix;
+  const numberOf = (r: StoredRow) => parseInvoiceNo(invoiceNumber(toPayment(r.data), all, prefix));
+  for (const r of payments) {
+    const n = numberOf(r);
+    if (n) highest.set(n.year, Math.max(highest.get(n.year) ?? 0, n.seq));
+  }
+  if (mine.some((r) => { const n = numberOf(r); return !!n && highest.get(n.year) === n.seq; })) {
+    throw new UserError("This client holds the latest invoice number, which would be issued again. Archive the client instead.");
+  }
   const myNotes = notes.filter((r) => r.data.clientId === id);
   const myReminders = reminders.filter((r) => r.data.clientId === id);
   // Children first, the client row last, so a failure never leaves a client without its history.
@@ -456,7 +491,11 @@ export async function deleteClientForever(id: string): Promise<{ notes: number; 
   await deleteRows("Reminders", myReminders.map((r) => r.row));
   await deleteRows("Clients", [clientRow.row]);
   return { notes: myNotes.length, reminders: myReminders.length, payments: mine.length };
+  }));
 }
+
+/** Runs a balance check and its write together, in the same queue that records new payments. */
+export const withPaymentLock = <T>(task: () => Promise<T>) => withLock("payments", task);
 
 /** Makes a voided payment count again. */
 export async function unvoidPayment(id: string): Promise<void> {

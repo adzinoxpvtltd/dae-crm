@@ -65,7 +65,10 @@ export function NoticeFromUrl() {
   const params = useSearchParams();
   const pathname = usePathname();
   const { toast } = useToast();
-  const notice = params.get("notice");
+  const raw = params.get("notice");
+  // Signed-out pages are reachable by a link from anyone, so they only show the one message the app sends there.
+  const open = pathname === "/login" || pathname === "/forgot-password" || pathname === "/reset-password";
+  const notice = open && raw !== "Password changed. Please sign in." ? null : raw;
   const shown = useRef<string | null>(null);
 
   useEffect(() => {

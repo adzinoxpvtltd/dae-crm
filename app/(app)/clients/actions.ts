@@ -201,6 +201,11 @@ export async function setStageAction(fd: FormData): Promise<void> {
   const fail = (m: string): never => redirect(`/clients/${id}?error=${encodeURIComponent(m)}`);
   const closeOpenPause = () => c.pauses.map((p, i) => (i === c.pauses.length - 1 && !p.to ? { ...p, to: date } : p));
 
+  const openPause = c.pauses.at(-1);
+  if ((op === "resume" || op === "close") && openPause && !openPause.to && date < openPause.from) {
+    fail(`The date cannot be before the pause started (${openPause.from})`);
+  }
+
   if (op === "pause") {
     if (c.status !== "active") fail("Only an active client can be paused");
     await updateClient(id, { status: "paused", pauses: [...c.pauses, { from: date, to: "" }] });
@@ -268,6 +273,8 @@ export async function resolveNoteAction(fd: FormData): Promise<void> {
   if (!note) redirect("/clients");
   const client = await getClient(note.clientId);
   if (!client || !canViewClient(user, client)) redirect("/clients");
+  // Any assigned person may close a follow-up; removing a link is for its writer or a manager.
+  if (note.kind === "link" && !isManager(user) && note.createdBy !== user.id) redirect(`/clients/${note.clientId}`);
   await setNoteDone(note.id, true);
   await audit(user, note.kind === "link" ? "link.remove" : "note.done", "client", note.clientId);
   redirect(notice(note.clientId, note.kind === "link" ? "Link removed" : "Follow-up marked done"));

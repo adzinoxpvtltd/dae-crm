@@ -20,9 +20,24 @@ const METHOD_COLORS: Record<string, string> = {
   UPI: "var(--accent-400)", "Bank Transfer": "var(--ok)", Cash: "var(--info)", Other: "var(--muted)",
 };
 
+/** A real calendar day in YYYY-MM-DD form (rejects e.g. 2026-02-31). */
+function isDay(d: string | undefined): d is string {
+  if (!d || !DATE.test(d)) return false;
+  const t = Date.parse(`${d}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d;
+}
+
+/** Why the dates in the URL cannot be used, or "" when they can (or none were given). */
+function rangeProblem(sp: Search): string {
+  if (!sp.from && !sp.to) return "";
+  if (!sp.from || !sp.to) return "Choose both a From and a To date.";
+  if (!isDay(sp.from) || !isDay(sp.to)) return "One of the dates is not a valid calendar date.";
+  return sp.from > sp.to ? "The From date is later than the To date." : "";
+}
+
 function resolveRange(sp: Search, today: string): { from: string; to: string; label: string; preset: string } {
   const thisMonth = today.slice(0, 7);
-  if (sp.from && sp.to && DATE.test(sp.from) && DATE.test(sp.to) && sp.from <= sp.to) {
+  if (isDay(sp.from) && isDay(sp.to) && sp.from <= sp.to) {
     return { from: sp.from, to: sp.to, label: `${formatDate(sp.from)} to ${formatDate(sp.to)}`, preset: "custom" };
   }
   if (sp.preset === "last-month") {
@@ -43,6 +58,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const [clients, allPayments] = await Promise.all([listClients(), listPayments()]);
   const payments = allPayments.filter((p) => p.status === "valid");
   const range = resolveRange(sp, today);
+  const problem = rangeProblem(sp);
 
   // 12-month overview (always the last 12 months)
   const months = lastMonths(12);
@@ -69,7 +85,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     m = new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 7);
   }
   const expected = round2(rangeMonths.reduce((s, m) => s + clients.reduce((a, c) => a + expectedForMonth(c, m), 0), 0));
-  const rate = expected > 0 ? Math.round((received / expected) * 100) : null;
+  // Expected billing is counted in whole calendar months (at most 36), received by exact payment date.
+  const capped = range.to.slice(0, 7) > (rangeMonths.at(-1) ?? "");
+  const firstMonth = formatMonth(rangeMonths[0]);
+  const lastMonth = formatMonth(rangeMonths[rangeMonths.length - 1]);
+  const expectedScope = rangeMonths.length === 1 ? `all of ${firstMonth}` : `whole months, ${firstMonth} to ${lastMonth}`;
+  const rate = !capped && expected > 0 ? Math.round((received / expected) * 100) : null;
+  const hasOverview = overview.some((o) => o.expected > 0 || o.received > 0);
 
   const byClient = new Map<string, { name: string; total: number; count: number }>();
   const byMethod = new Map<string, number>();
@@ -81,33 +103,47 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     byMethod.set(p.method, round2((byMethod.get(p.method) ?? 0) + p.amount));
   }
   const slices = [...byMethod.entries()].map(([label, value]) => ({ label, value, color: METHOD_COLORS[label] ?? "var(--muted)" }));
-  const chips = [["this-month", "This month"], ["last-month", "Last month"], ["this-year", "This year"]] as const;
+  const trailing = { from: monthRange(months[0]).from, to: today };
+  const isTrailing = range.from === trailing.from && range.to === trailing.to;
+  const chips = [
+    { label: "This month", href: "/reports?preset=this-month", active: range.preset === "this-month" },
+    { label: "Last month", href: "/reports?preset=last-month", active: range.preset === "last-month" },
+    { label: "This year", href: "/reports?preset=this-year", active: range.preset === "this-year" },
+    { label: "Last 12 months", href: `/reports?from=${trailing.from}&to=${trailing.to}`, active: isTrailing },
+  ];
   const exportHref = `/api/export/payments?from=${range.from}&to=${range.to}`;
 
   return (
     <>
       <PageHeader
         title="Revenue reports"
-        subtitle={`Money received by payment date · ${range.label}`}
+        subtitle={`Valid payments by payment date (India time) · ${range.label}`}
         actions={
           <>
             <PrintButton />
-            <a href={exportHref} className="btn-primary"><Download className="size-4" aria-hidden /> Export CSV</a>
+            <a href={exportHref} className="btn-primary"><Download className="size-4" aria-hidden /> Payments CSV · these dates, all statuses</a>
           </>
         }
       />
 
+      {problem && (
+        <p role="alert" className="mb-4 rounded-xl border border-bad/40 bg-bad/10 px-4 py-3 text-sm text-strong">
+          {problem} Showing {range.label} instead.
+        </p>
+      )}
+
       <div className="mb-6 flex flex-wrap items-end gap-3 print:hidden">
-        <nav aria-label="Period" className="flex gap-1 max-w-full rounded-2xl border border-line-soft bg-ink-800 p-1">
-          {chips.map(([value, label]) => (
-            <Link key={value} href={`/reports?preset=${value}`} aria-current={range.preset === value ? "page" : undefined}
-              className={`btn min-h-11 rounded-xl px-3 sm:min-h-9 sm:px-4 ${range.preset === value ? "bg-ink-700 text-accent-400" : "text-muted hover:text-strong"}`}>{label}</Link>
+        <nav aria-label="Period" className="grid w-full grid-cols-2 gap-1 rounded-2xl border border-line-soft bg-ink-800 p-1 sm:flex sm:w-auto">
+          {chips.map((c) => (
+            <Link key={c.label} href={c.href} aria-current={c.active ? "page" : undefined}
+              className={`btn min-h-11 rounded-xl px-3 sm:min-h-9 sm:px-4 ${c.active ? "bg-ink-700 text-accent-400" : "text-muted hover:text-strong"}`}>{c.label}</Link>
           ))}
         </nav>
-        <form className="flex flex-wrap items-end gap-2">
-          <div><label htmlFor="from" className="label">From</label><input id="from" name="from" type="date" required defaultValue={range.from} className="input h-11 py-0 sm:h-10" /></div>
-          <div><label htmlFor="to" className="label">To</label><input id="to" name="to" type="date" required defaultValue={range.to} className="input h-11 py-0 sm:h-10" /></div>
-          <button type="submit" className={`btn-ghost max-sm:min-h-11 ${range.preset === "custom" ? "!border-accent-400" : ""}`}>Apply range</button>
+        {/* The key resets the fields when a preset link changes the range. */}
+        <form key={`${range.from}_${range.to}`} action="/reports" className="grid w-full grid-cols-2 items-end gap-2 sm:flex sm:w-auto">
+          <div className="min-w-0"><label htmlFor="from" className="label">From</label><input id="from" name="from" type="date" required defaultValue={range.from} className="input h-11 min-w-0 py-0 sm:h-10" /></div>
+          <div className="min-w-0"><label htmlFor="to" className="label">To</label><input id="to" name="to" type="date" required defaultValue={range.to} className="input h-11 min-w-0 py-0 sm:h-10" /></div>
+          <button type="submit" className={`btn-ghost col-span-2 max-sm:min-h-11 ${range.preset === "custom" && !isTrailing ? "!border-accent-400" : ""}`}>Apply range</button>
         </form>
       </div>
 
@@ -117,20 +153,24 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <p className="figure mt-4 break-words text-4xl leading-none sm:text-6xl"><CountText text={formatINR(received)} /></p>
           <div className="mt-8">
             <div className="mb-2 flex justify-between gap-3 text-xs text-muted">
-              <span>Collection rate</span>
+              <span>Received as share of expected</span>
               <span className="font-bold text-accent-400">{rate === null ? "-" : `${rate}%`}</span>
             </div>
-            <div className="meter" role="img" aria-label={`Collection rate ${rate === null ? "not available" : rate + "%"}`}><span style={{ width: `${Math.min(100, rate ?? 0)}%` }} /></div>
+            <div className="meter" role="img" aria-label={`Received as share of expected: ${rate === null ? "not available" : rate + "%"}`}><span style={{ width: `${Math.min(100, rate ?? 0)}%` }} /></div>
+            <p className="mt-3 text-xs text-muted">
+              Expected covers {expectedScope}, excluding leads and archived clients, and can include dates still ahead. Received covers the selected dates and includes advances and arrears.
+              {capped && " The range is longer than 36 months, so no share is shown."}
+            </p>
           </div>
         </div>
         {[
-          { k: "Expected billing", v: formatINR(expected) },
-          { k: "Payments", v: String(inRange.length) },
-          { k: "Clients paid", v: String(byClient.size) },
+          { k: "Expected billing", note: capped ? `first 36 months only, to ${lastMonth}` : expectedScope, v: formatINR(expected) },
+          { k: "Payments", note: "selected dates", v: String(inRange.length) },
+          { k: "Clients paid", note: "selected dates", v: String(byClient.size) },
         ].map((x) => (
           <div key={x.k} className="flex items-baseline justify-between gap-3 px-6 py-4">
-            <p className="text-xs font-semibold text-muted">{x.k}</p>
-            <p className="figure text-2xl leading-none"><CountText text={x.v} /></p>
+            <p className="min-w-0 text-xs font-semibold text-muted">{x.k}<span className="block font-normal">{x.note}</span></p>
+            <p className="figure min-w-0 break-words text-2xl leading-none"><CountText text={x.v} /></p>
           </div>
         ))}
       </section>
@@ -138,15 +178,16 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <div className="mb-8 grid gap-4 lg:grid-cols-[1.6fr_1fr]">
         <section className="card min-w-0 p-6" aria-labelledby="ov">
           <h2 id="ov" className="display mb-3 text-lg">Expected vs received, last 12 months</h2>
-          <GroupedBars title="Expected and received per month" data={overview.map((o) => ({ label: o.m.slice(5), expected: o.expected, received: o.received }))} />
+          <p className="mb-3 text-xs text-muted">Not affected by the selected dates.</p>
+          {!hasOverview ? <Empty title="Nothing billed or received in the last 12 months" /> : <GroupedBars title="Expected and received per month" data={overview.map((o) => ({ label: formatMonth(o.m).slice(0, 3), full: formatMonth(o.m), expected: o.expected, received: o.received }))} />}
         </section>
         <section className="card min-w-0 p-6" aria-labelledby="mm">
-          <h2 id="mm" className="display mb-4 text-lg">By payment method</h2>
+          <h2 id="mm" className="display mb-4 text-lg">By payment method<span className="block text-xs font-normal text-muted">{range.label}</span></h2>
           {slices.length === 0 ? <Empty title="No payments in this period" /> : <Donut title="Received by payment method" data={slices} />}
         </section>
       </div>
 
-      <h2 className="display mb-3 text-lg">Month by month</h2>
+      <h2 className="display mb-3 text-lg">Month by month<span className="block text-xs font-normal text-muted">Last 12 months, whatever dates are selected</span></h2>
       <ul className="space-y-3 md:hidden">
         {[...overview].reverse().map((r) => {
           const mr = monthRange(r.m);
@@ -193,10 +234,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
       <div className="mt-8 grid gap-4 xl:grid-cols-[1fr_1.5fr]">
         <section className="min-w-0">
-          <h2 className="display mb-3 text-lg">By client</h2>
+          <h2 className="display mb-3 text-lg">By client<span className="block text-xs font-normal text-muted">Received, {range.label}, highest first</span></h2>
           <div className="card">
             {byClient.size === 0 ? <Empty title="No payments in this period" /> : (
-              <ul className="divide-y divide-line-soft">
+              <ul className="max-h-[32rem] divide-y divide-line-soft overflow-y-auto print:max-h-none">
                 {[...byClient.entries()].sort((a, b) => b[1].total - a[1].total).map(([id, c], i, arr) => (
                   <li key={id} className="py-3 text-sm">
                     <div className="flex items-center justify-between gap-3">
@@ -214,12 +255,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </div>
         </section>
         <section className="min-w-0">
-          <h2 className="display mb-3 text-lg">All payments</h2>
+          <h2 className="display mb-3 text-lg">Payments received<span className="block text-xs font-normal text-muted">{inRange.length} valid, {range.label}, oldest first</span></h2>
           {inRange.length === 0 ? (
             <div className="card"><Empty title="No payments in this period" /></div>
           ) : (
+            <div className="[&>div>div]:max-h-[32rem] [&>div>div]:overflow-auto [&_th]:sticky [&_th]:top-0 [&_th]:bg-ink-800 print:[&>div>div]:max-h-none">
             <TableWrap>
-              <thead><tr><th className="th">Date & time</th><th className="th">Client</th><th className="th">Amount</th><th className="th">UPI</th></tr></thead>
+              <thead><tr><th className="th">Date & time</th><th className="th">Client</th><th className="th">Amount</th><th className="th">UPI / method</th></tr></thead>
               <tbody className="divide-y divide-line-soft">
                 {inRange.map((p) => (
                   <tr key={p.id}>
@@ -231,6 +273,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                 ))}
               </tbody>
             </TableWrap>
+            </div>
           )}
         </section>
       </div>

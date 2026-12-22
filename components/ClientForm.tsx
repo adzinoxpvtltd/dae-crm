@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import Link from "next/link";
 import { ActionForm } from "@/components/ActionForm";
 import { FirstPaymentToggle } from "@/components/FirstPaymentToggle";
 import { Field, SectionTitle } from "@/components/ui";
@@ -23,7 +24,9 @@ export function ClientForm({
   submitLabel: string;
 }) {
   return (
-    <ActionForm action={action} submitLabel={submitLabel} className="max-w-4xl space-y-4 max-sm:[&_button]:min-h-11">
+    <ActionForm action={action} submitLabel={submitLabel} guardUnsaved
+      secondary={<Link href={client ? `/clients/${client.id}` : "/clients"} className="btn-ghost max-sm:min-h-11">Cancel</Link>}
+      className="max-w-4xl space-y-4 max-sm:[&_button]:min-h-11">
       <section className="card p-5 sm:p-7 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8" aria-labelledby="sec-contact">
       <SectionTitle id="sec-contact" icon={UserRound} title="Client details" hint="Who they are and how to reach them." />
       <div className="grid min-w-0 content-start gap-4 sm:grid-cols-2">

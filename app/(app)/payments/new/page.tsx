@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
+import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { listClients, listPayments } from "@/lib/db";
 import { summarizeClient } from "@/lib/finance";
 import { canViewClient } from "@/lib/permissions";
-import { ClientAmountFields, MethodFields } from "@/components/PaymentFields";
+import { ClientAmountFields, MethodFields, PaymentSummary } from "@/components/PaymentFields";
 import { formatDate, formatINR, isoToIstInput } from "@/lib/utils";
 import { ActionForm } from "@/components/ActionForm";
 import { Empty, Field, PageHeader } from "@/components/ui";
@@ -23,6 +24,18 @@ export default async function NewPaymentPage({ searchParams }: { searchParams: P
   const selected = options.some(({ c }) => c.id === clientId) ? clientId : "";
   const asked = clientId && !selected ? clients.find((c) => c.id === clientId && canViewClient(user, c)) : undefined;
 
+  const choices = options.map(({ c, s }) => ({
+    id: c.id,
+    name: c.name,
+    label: `${c.name} · ${s.outstanding > 0 ? `pending ${formatINR(s.outstanding)}` : `next ${formatINR(s.nextAmount)}`} · due ${formatDate(s.nextDue)}`,
+    due: Math.min(s.outstanding > 0 ? s.outstanding : s.nextAmount, s.maxPayable),
+    max: s.maxPayable,
+    pending: s.outstanding > 0,
+    received: s.received,
+    outstanding: s.outstanding,
+    nextDue: s.nextDue ? formatDate(s.nextDue) : "",
+  }));
+
   return (
     <>
       <PageHeader title="Add payment" subtitle="Record money received from a client" />
@@ -35,7 +48,13 @@ export default async function NewPaymentPage({ searchParams }: { searchParams: P
         {options.length === 0 ? (
           <div className="card"><Empty title="No clients with pending payments" hint="Add a client, or all payments are already complete." /></div>
         ) : (
-          <ActionForm action={createPaymentAction} submitLabel="Save payment" className="space-y-4 [&_button]:max-sm:min-h-11">
+          <ActionForm
+            action={createPaymentAction}
+            submitLabel="Save payment"
+            guardUnsaved
+            secondary={<Link href="/payments" className="btn-ghost max-sm:min-h-11">Cancel</Link>}
+            className="space-y-4 [&_button]:max-sm:min-h-11"
+          >
             {/* One-time token: a double click or refresh cannot create a second payment. */}
             <input type="hidden" name="token" value={randomUUID()} />
             <section className="card grid gap-5 p-5 sm:p-7 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-8" aria-labelledby="pay-who">
@@ -45,16 +64,7 @@ export default async function NewPaymentPage({ searchParams }: { searchParams: P
               <p className="mt-1 text-sm text-muted">Who paid and how much was received.</p>
             </div>
             <div className="grid min-w-0 content-start gap-4 sm:grid-cols-2">
-              <ClientAmountFields
-                selected={selected ?? ""}
-                options={options.map(({ c, s }) => ({
-                  id: c.id,
-                  label: `${c.name} · ${s.outstanding > 0 ? `pending ${formatINR(s.outstanding)}` : `next ${formatINR(s.nextAmount)}`} · due ${formatDate(s.nextDue)}`,
-                  due: Math.min(s.outstanding > 0 ? s.outstanding : s.nextAmount, s.maxPayable),
-                  max: s.maxPayable,
-                  pending: s.outstanding > 0,
-                }))}
-              />
+              <ClientAmountFields selected={selected ?? ""} options={choices} />
             </div>
             </section>
 
@@ -82,6 +92,8 @@ export default async function NewPaymentPage({ searchParams }: { searchParams: P
             </div>
             </div>
             </section>
+
+            <PaymentSummary options={choices} />
           </ActionForm>
         )}
       </div>

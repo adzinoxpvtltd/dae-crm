@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Search as SearchIcon } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { listClients, listReminders, listUsers } from "@/lib/db";
 import { canApproveReminder, canViewClient, isManager } from "@/lib/permissions";
@@ -9,11 +10,12 @@ import { cancelReminderAction } from "./actions";
 
 export const metadata = { title: "Reminders" };
 
-type Search = { status?: string; page?: string; error?: string };
+type Search = { status?: string; q?: string; sort?: string; page?: string; error?: string };
 const STATUSES = ["Pending", "Approved", "Sent", "Rejected", "Cancelled"];
 const HINTS: Record<string, string> = {
   Pending: "Waiting approval", Approved: "Ready to send", Sent: "Marked as sent", Rejected: "Not approved", Cancelled: "Withdrawn",
 };
+const SORTS: Record<string, string> = { due: "Due date", newest: "Newest request", oldest: "Oldest request", client: "Client name" };
 const isOpen = (status: string) => status === "Pending" || status === "Approved";
 
 export default async function RemindersPage({ searchParams }: { searchParams: Promise<Search> }) {
@@ -25,16 +27,31 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
 
   const today = todayIST();
   const mine = reminders.filter((r) => visible.has(r.clientId));
-  const count = (st: string) => mine.filter((r) => r.status === st).length;
-  // Open follow-ups first, earliest due date (most overdue) at the top; history after, newest first.
-  const rows = mine
+  const q = (sp.q ?? "").trim().toLowerCase();
+  const sort = sp.sort && Object.hasOwn(SORTS, sp.sort) ? sp.sort : "due";
+  const found = q ? mine.filter((r) => [r.clientName, r.mobile, r.id, r.clientId].some((v) => v.toLowerCase().includes(q))) : mine;
+  const count = (st: string) => found.filter((r) => r.status === st).length;
+  // Open follow-ups always come first. "Due date" puts the most overdue at the top and history newest first.
+  const rows = found
     .filter((r) => !sp.status || r.status === sp.status)
     .sort((a, b) => {
       const open = Number(isOpen(b.status)) - Number(isOpen(a.status));
       if (open) return open;
-      const due = isOpen(a.status) ? (a.dueDate || "9999").localeCompare(b.dueDate || "9999") : 0;
-      return due || b.createdAt.localeCompare(a.createdAt);
+      const newest = b.createdAt.localeCompare(a.createdAt);
+      if (sort === "newest") return newest;
+      if (sort === "oldest") return -newest;
+      if (sort === "client") return a.clientName.localeCompare(b.clientName) || newest;
+      return (isOpen(a.status) ? (a.dueDate || "9999").localeCompare(b.dueDate || "9999") : 0) || newest;
     });
+  const listHref = (status: string) => {
+    const next = new URLSearchParams();
+    if (status) next.set("status", status);
+    if (sp.q) next.set("q", sp.q);
+    if (sort !== "due") next.set("sort", sort);
+    const query = next.toString();
+    return query ? `/reminders?${query}` : "/reminders";
+  };
+  const filtering = Boolean(q || sp.status);
   const p = paginate(rows, Number(sp.page) || 1);
   const openRows = p.rows.filter((r) => isOpen(r.status));
   const historyRows = p.rows.filter((r) => !isOpen(r.status));
@@ -49,6 +66,9 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
                     )}
                     {r.status === "Approved" && (
                       <Link href={`/reminders/${r.id}`} className="btn-primary min-h-11 px-3 py-1 md:min-h-9">Open WhatsApp</Link>
+                    )}
+                    {r.status === "Pending" && !(isManager(user) && canApproveReminder(user, r.requestedBy)) && (
+                      <Link href={`/reminders/${r.id}`} className="btn-ghost min-h-11 px-3 py-1 md:min-h-9">View</Link>
                     )}
                     {(r.status === "Pending" || r.status === "Approved") && (isManager(user) || r.requestedBy === user.id) && (
                       <ConfirmForm action={cancelReminderAction} confirmMessage="Cancel this reminder?" label="Cancel reminder" cancelLabel="Keep it" className="min-h-11 rounded-lg px-3 py-1 text-xs font-semibold text-bad transition hover:bg-bad/10 md:min-h-9">
@@ -87,20 +107,36 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
           return (
             <Link
               key={st || "All"}
-              href={st ? `/reminders?status=${st}` : "/reminders"}
+              href={listHref(st)}
               aria-current={current ? "page" : undefined}
               className={`group min-w-0 border-b-2 p-4 transition-colors hover:!bg-ink-850 ${current ? "border-accent-400 !bg-ink-850" : "border-transparent"}`}
             >
               <span className={`block text-xs font-semibold group-hover:text-accent-400 ${current ? "text-accent-400" : "text-muted"}`}>{st || "All"}</span>
-              <span className="figure mt-2 block text-3xl leading-none">{st ? count(st) : mine.length}</span>
+              <span className="figure mt-2 block text-3xl leading-none">{st ? count(st) : found.length}</span>
               <span className="mt-2 block text-xs text-muted">{st ? HINTS[st] : "Every reminder"}</span>
             </Link>
           );
         })}
       </nav>
 
+      {/* Keyed by the query so the fields reset when search and filters are cleared. */}
+      <form key={`${q}|${sort}`} className="card mb-6 grid grid-cols-1 gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_180px_auto]" role="search">
+        {sp.status && <input type="hidden" name="status" value={sp.status} />}
+        <input type="search" name="q" defaultValue={sp.q ?? ""} aria-label="Search reminders" placeholder="Client, mobile or ID" className="input min-h-11" />
+        <select name="sort" defaultValue={sort} aria-label="Sort by" className="input min-h-11">
+          {Object.entries(SORTS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+        <button type="submit" className="btn-ghost min-h-11"><SearchIcon className="size-4" aria-hidden /> Apply</button>
+      </form>
+
       {p.rows.length === 0 ? (
-        <div className="card"><Empty title="No reminders" hint="Open a client with a pending balance and request a reminder." /></div>
+        <div className="card">
+          {filtering ? (
+            <Empty title="No matching reminders" hint="Nothing fits this search or status." action={<Link href="/reminders" className="btn-ghost min-h-11">Clear search and filters</Link>} />
+          ) : (
+            <Empty title="No reminders" hint="Open a client with a pending balance and request a reminder." action={<Link href="/clients" className="btn-ghost min-h-11">Go to clients</Link>} />
+          )}
+        </div>
       ) : (
         <div className="space-y-8">
           {openRows.length > 0 && (
@@ -136,7 +172,10 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
                     {client(r)}
                     <p className="text-xs text-muted">Due {formatDate(r.dueDate)}</p>
                     {trail(r)}
-                    <div className="md:justify-self-end"><Badge value={r.status} /></div>
+                    <div className="flex items-center gap-3 md:justify-self-end">
+                      <Badge value={r.status} />
+                      <Link href={`/reminders/${r.id}`} aria-label={`View reminder for ${r.clientName}`} className="inline-flex min-h-11 items-center text-xs font-semibold text-muted hover:text-accent-400 md:min-h-9">View</Link>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -144,7 +183,7 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
           )}
         </div>
       )}
-      <Pagination current={p.current} pages={p.pages} total={p.total} basePath="/reminders" params={{ status: sp.status }} />
+      <Pagination current={p.current} pages={p.pages} total={p.total} basePath="/reminders" params={{ status: sp.status, q: sp.q, sort: sort === "due" ? undefined : sort }} />
     </>
   );
 }

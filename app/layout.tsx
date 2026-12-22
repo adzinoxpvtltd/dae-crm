@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   description: "Clients, payments and reminders for Digital Ads Expert",
   robots: { index: false, follow: false },
   applicationName: "DAE CRM",
-  icons: { apple: "/icons/apple-180.png" },
+  icons: { icon: "/icons/favicon-48.png", apple: "/icons/apple-180.png" },
   appleWebApp: { capable: true, title: "DAE CRM", statusBarStyle: "black-translucent" },
 };
 

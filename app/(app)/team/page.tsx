@@ -1,18 +1,21 @@
 import Link from "next/link";
-import { UserPlus, KeyRound } from "lucide-react";
+import { KeyRound, Search, UserPlus } from "lucide-react";
 import { requireManager } from "@/lib/auth";
 import { listAudit, listClients, listPayments, listUsers } from "@/lib/db";
 import { canManageUser, manageableRoles } from "@/lib/permissions";
 import { formatDateTime, formatINR } from "@/lib/utils";
 import { ResetLinkButton } from "@/components/ResetLinkButton";
 import { ActionForm } from "@/components/ActionForm";
-import { Badge, Field, PageHeader, SectionTitle } from "@/components/ui";
+import { Badge, Empty, Field, PageHeader, SectionTitle } from "@/components/ui";
 import { createResetLinkAction, createUserAction } from "./actions";
 import { PasswordInput } from "@/components/PasswordInput";
 
 export const metadata = { title: "Team" };
 
-export default async function TeamPage() {
+type Search = { q?: string; role?: string; status?: string };
+
+export default async function TeamPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const sp = await searchParams;
   const actor = await requireManager();
   const [users, clients, payments, audit] = await Promise.all([listUsers(), listClients(), listPayments(), listAudit()]);
 
@@ -29,6 +32,15 @@ export default async function TeamPage() {
     })
     .filter((r) => r.asked && Date.parse(r.asked) > weekAgo && (!r.done || r.done < r.asked!));
   const roles = manageableRoles(actor);
+
+  // Directory filters come from the URL; unknown values are ignored.
+  const q = String(sp.q ?? "").trim().toLowerCase();
+  const role = ["owner", "admin", "staff"].find((r) => r === sp.role) ?? "";
+  const status = ["active", "inactive"].find((r) => r === sp.status) ?? "";
+  const filtered = !!(q || role || status);
+  const shown = users.filter(
+    (u) => (!q || `${u.name} ${u.email}`.toLowerCase().includes(q)) && (!role || u.role === role) && (!status || u.status === status),
+  );
 
   return (
     <>
@@ -69,8 +81,37 @@ export default async function TeamPage() {
         ))}
       </dl>
 
+      {/* Keyed so the fields follow the URL after "Clear". */}
+      <form key={`${q}|${role}|${status}`} method="get" role="search" aria-label="Filter members" className="card mb-4 grid gap-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-[minmax(0,1fr)_10rem_10rem_auto] lg:items-end">
+        <div className="min-w-0 sm:col-span-2 lg:col-span-1">
+          <label htmlFor="q" className="label">Search</label>
+          <input id="q" name="q" type="search" defaultValue={sp.q ?? ""} placeholder="Name or email" maxLength={100} className="input" />
+        </div>
+        <div className="min-w-0">
+          <label htmlFor="f-role" className="label">Role</label>
+          <select id="f-role" name="role" defaultValue={role} className="input capitalize">
+            <option value="">All roles</option>
+            {["owner", "admin", "staff"].map((r) => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </div>
+        <div className="min-w-0">
+          <label htmlFor="f-status" className="label">Status</label>
+          <select id="f-status" name="status" defaultValue={status} className="input">
+            <option value="">All statuses</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+        </div>
+        <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-1">
+          <button type="submit" className="btn-ghost max-sm:min-h-11"><Search className="size-4" aria-hidden /> Apply</button>
+          {filtered && <Link href="/team" className="btn-ghost max-sm:min-h-11">Clear</Link>}
+        </div>
+      </form>
+      <p className="mb-3 text-xs text-muted" role="status">{filtered ? `${shown.length} of ${users.length} members` : `${users.length} members`}</p>
+
+      {shown.length === 0 ? <div className="card p-6"><Empty title="No members match these filters" /></div> : (
       <ul className="card divide-y divide-line-soft p-0" aria-label="Members">
-        {users.map((u) => {
+        {shown.map((u) => {
           const mine = payments.filter((p) => p.recordedBy === u.id && p.status === "valid");
           const roleStyle = u.role === "staff" ? "border-line bg-ink-700/60 text-muted" : "border-accent-700 text-accent-400";
           return (
@@ -106,6 +147,7 @@ export default async function TeamPage() {
           );
         })}
       </ul>
+      )}
 
       <section id="add-member" className="card mt-8 max-w-3xl scroll-mt-24 p-6 sm:p-7" aria-labelledby="add-h">
         <SectionTitle id="add-h" icon={UserPlus} title="Add team member" hint="They can sign in right away with the temporary password." />

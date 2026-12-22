@@ -79,6 +79,7 @@ export default async function ClientProfilePage({
   const manager = isManager(user);
   const today = todayIST();
   const rate = rateFor(client, today);
+  const latest = payments.find((p) => p.status === "valid"); // newest first
   const paidPct = s.total > 0 ? Math.min(100, Math.round((s.received / s.total) * 100)) : 0;
   const billable = client.status !== "archived" && client.status !== "lead";
 
@@ -141,9 +142,10 @@ export default async function ClientProfilePage({
         </div>
       </header>
 
-      <section aria-label="Client overview" className="stat-strip mb-6 grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1.3fr]">
+      <section aria-label="Client overview" className="stat-strip mb-6 grid-cols-2 lg:grid-cols-3">
         {[
-          { k: s.monthly ? "Billed so far" : "Total", v: formatINR(s.total), c: "", h: s.monthly ? `${formatINR(rate)} / month` : "" },
+          { k: "Monthly billing", v: s.monthly ? formatINR(rate) : "One-time", c: "", h: !s.monthly ? "Not a monthly plan" : client.status === "active" ? "per month" : `plan rate, not billing now (${client.status})` },
+          { k: "Total billed", v: formatINR(s.total), c: "", h: "" },
           { k: "Received", v: formatINR(s.received), c: "!text-ok", h: "" },
           { k: "Outstanding", v: formatINR(s.outstanding), c: s.state === "Overdue" ? "!text-bad" : "", h: "" },
         ].map((x) => (
@@ -153,6 +155,15 @@ export default async function ClientProfilePage({
             {x.h && <p className="mt-2 text-xs text-muted">{x.h}</p>}
           </div>
         ))}
+        <div className="min-w-0 p-4 sm:p-6">
+          <p className="text-xs font-semibold text-muted">Latest payment</p>
+          <p className="figure mt-3 break-words text-2xl leading-none sm:text-3xl">{latest ? formatINR(latest.amount) : "None yet"}</p>
+          {latest && (
+            <Link href={`/payments/${latest.id}/receipt`} className="mt-1 inline-flex min-h-11 items-center text-xs text-muted hover:text-accent-400 sm:min-h-8">
+              {formatDate(latest.paidAt)} · Receipt
+            </Link>
+          )}
+        </div>
         <div className="min-w-0 p-4 sm:p-6">
           <p className="eyebrow">Next due</p>
           <p className="figure mt-3 break-words text-2xl leading-none sm:text-3xl">{s.nextDue ? formatINR(s.nextAmount) : "Nothing due"}</p>

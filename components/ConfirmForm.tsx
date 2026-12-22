@@ -1,7 +1,23 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { useFormStatus } from "react-dom";
+import { AlertTriangle, CircleCheck } from "lucide-react";
+
+/** Blocks a second click while the action runs, then closes the dialog. */
+function SubmitButton({ label, onDone }: { label: string; onDone: () => void }) {
+  const { pending } = useFormStatus();
+  const was = useRef(false);
+  useEffect(() => {
+    if (was.current && !pending) onDone();
+    was.current = pending;
+  }, [pending, onDone]);
+  return (
+    <button type="submit" aria-disabled={pending} onClick={(e) => { if (pending) e.preventDefault(); }} className={`btn-primary ${pending ? "pointer-events-none opacity-60" : ""}`}>
+      {pending ? "Working..." : label}
+    </button>
+  );
+}
 
 /**
  * A one-button form that asks for confirmation in a dialog before running a server action.
@@ -16,6 +32,8 @@ export function ConfirmForm({
   cancelLabel = "Cancel",
   dialogFields,
   children,
+  title = "Are you sure?",
+  tone = "danger",
 }: {
   action: (fd: FormData) => Promise<void>;
   confirmMessage: string;
@@ -25,6 +43,9 @@ export function ConfirmForm({
   cancelLabel?: string;
   dialogFields?: React.ReactNode;
   children?: React.ReactNode;
+  title?: string;
+  /** "confirm" for a step that is deliberate but not destructive, such as approving. */
+  tone?: "danger" | "confirm";
 }) {
   const [open, setOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -51,17 +72,19 @@ export function ConfirmForm({
         onClick={(e) => {
           if (e.target === dialogRef.current) setOpen(false);
         }}
-        className="m-auto w-[min(92vw,440px)] whitespace-normal overflow-hidden rounded-3xl border border-line-soft bg-ink-850 p-0 text-left text-body shadow-[var(--shadow-pop)] backdrop:bg-black/70"
+        className="m-auto w-[min(92vw,440px)] whitespace-normal max-h-[90dvh] overflow-y-auto rounded-3xl border border-line-soft bg-ink-850 p-0 text-left text-body shadow-[var(--shadow-pop)] backdrop:bg-black/70"
       >
         <div className="relative p-6">          <div className="mb-3 flex items-center gap-3">
-            <span className="relative grid size-11 place-items-center rounded-2xl bg-bad/15 text-bad ring-1 ring-bad/30"><AlertTriangle className="size-5" aria-hidden /></span>
-            <h2 id={titleId} className="display text-lg">Are you sure?</h2>
+            <span className={`relative grid size-11 shrink-0 place-items-center rounded-2xl ring-1 ${tone === "danger" ? "bg-bad/15 text-bad ring-bad/30" : "bg-ok/15 text-ok ring-ok/30"}`}>
+              {tone === "danger" ? <AlertTriangle className="size-5" aria-hidden /> : <CircleCheck className="size-5" aria-hidden />}
+            </span>
+            <h2 id={titleId} className="display text-lg">{title}</h2>
           </div>
           <p className="text-sm text-muted">{confirmMessage}</p>
           {dialogFields && <div className="mt-4">{dialogFields}</div>}
           <div className="mt-6 flex justify-end gap-3">
             <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>{cancelLabel}</button>
-            <button type="submit" className="btn-primary">{confirmLabel ?? label}</button>
+            <SubmitButton label={confirmLabel ?? label} onDone={() => setOpen(false)} />
           </div>
         </div>
       </dialog>

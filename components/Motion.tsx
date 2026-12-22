@@ -10,7 +10,7 @@ const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefe
  * Animates the number inside a formatted string (any prefix or suffix is kept, e.g. "₹3,40,000" or "74%").
  * The server renders the final text, so nothing jumps if JavaScript is slow or off.
  */
-export function CountText({ text, duration = 1300 }: { text: string; duration?: number }) {
+export function CountText({ text, duration = 500 }: { text: string; duration?: number }) {
   const m = /^(\D*?)(\d[\d,]*(?:\.\d+)?)([\s\S]*)$/.exec(text);
   const ref = useRef<HTMLSpanElement>(null);
   const played = useRef(false);
@@ -25,24 +25,25 @@ export function CountText({ text, duration = 1300 }: { text: string; duration?: 
     const decimals = num.includes(".") ? num.split(".")[1].length : 0;
     if (!Number.isFinite(target) || target === 0) return;
     const fmt = new Intl.NumberFormat("en-IN", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    // Only a number already on screen counts up. One further down keeps its real value, never a placeholder zero.
+    const box = ref.current?.getBoundingClientRect();
+    if (!box || box.bottom < 0 || box.top > window.innerHeight) return;
+    played.current = true;
     let raf = 0;
-    setShown(`${pre}${fmt.format(0)}${post}`);
-    const run = () => {
-      played.current = true;
-      const t0 = performance.now();
-      const tick = (now: number) => {
-        const p = Math.min(1, (now - t0) / duration);
-        const eased = p === 1 ? 1 : 1 - Math.pow(2, -10 * p);
-        setShown(`${pre}${fmt.format(target * eased)}${post}`);
-        if (p < 1) raf = requestAnimationFrame(tick);
-      };
-      raf = requestAnimationFrame(tick);
+    const t0 = performance.now();
+    const tick = (now: number) => {
+      const p = Math.max(0, Math.min(1, (now - t0) / duration));
+      const eased = p === 1 ? 1 : 1 - Math.pow(2, -10 * p);
+      setShown(`${pre}${fmt.format(target * eased)}${post}`);
+      if (p < 1) raf = requestAnimationFrame(tick);
     };
-    const el = ref.current;
-    const io = el && "IntersectionObserver" in window ? new IntersectionObserver((e) => { if (e[0]?.isIntersecting) { run(); io?.disconnect(); } }, { threshold: 0.2 }) : null;
-    if (io && el) io.observe(el);
-    else run();
-    return () => { io?.disconnect(); cancelAnimationFrame(raf); };
+    setShown(`${pre}${fmt.format(0)}${post}`);
+    raf = requestAnimationFrame(tick);
+    // A background tab or printing must still end on the real figure.
+    const settle = () => { cancelAnimationFrame(raf); setShown(text); };
+    const timer = window.setTimeout(settle, duration + 100);
+    window.addEventListener("beforeprint", settle);
+    return () => { cancelAnimationFrame(raf); window.clearTimeout(timer); window.removeEventListener("beforeprint", settle); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, duration]);
 

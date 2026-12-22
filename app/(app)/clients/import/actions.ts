@@ -7,6 +7,7 @@ import { clientKey, parseClientCsv, type ImportState } from "@/lib/import";
 import { isManager } from "@/lib/permissions";
 
 const MAX_BYTES = 1_000_000;
+const PREVIEW_ROWS = 20;
 
 /** intent "check" validates and previews the file; intent "import" saves the valid rows. */
 export async function importClientsAction(_prev: ImportState, fd: FormData): Promise<ImportState> {
@@ -25,7 +26,20 @@ export async function importClientsAction(_prev: ImportState, fd: FormData): Pro
     });
     const summary = { total: parsed.total, valid: parsed.valid.length, duplicates: parsed.duplicates, errors: parsed.errors };
 
-    if (fd.get("intent") !== "import") return { summary };
+    if (fd.get("intent") !== "import") {
+      const names = new Map(users.map((u) => [u.id, u.name]));
+      const preview = parsed.valid.slice(0, PREVIEW_ROWS).map((c) => ({
+        name: c.name,
+        mobile: c.mobile,
+        business: c.business ?? "",
+        billingType: c.billingType === "monthly" ? ("monthly" as const) : ("one-time" as const),
+        amount: c.billingType === "monthly" ? c.monthlyAmount : c.totalAmount,
+        dueDate: c.dueDate,
+        stage: c.status ?? "active",
+        assignee: names.get(c.assignedTo ?? "") ?? "",
+      }));
+      return { summary: { ...summary, preview } };
+    }
     if (parsed.valid.length === 0) return { error: "There are no valid new clients to import", summary };
 
     const created = await createClients(parsed.valid.map(({ key: _key, ...c }) => ({ ...c, createdBy: user.id })));

@@ -27,17 +27,17 @@ export default async function SettingsPage() {
         </ul>
       </nav>
       <div className="min-w-0 max-w-4xl">
-      <ActionForm action={saveSettingsAction} submitLabel="Save settings" keepValues className="space-y-4">
+      <ActionForm action={saveSettingsAction} submitLabel="Save settings" keepValues guardUnsaved className="space-y-4">
         <section id="biz" className="card scroll-mt-24 p-6 sm:p-7" aria-labelledby="biz-title">
-          <SectionTitle id="biz-title" icon={Building2} title="Business identity" hint="Shown on invoices, receipts and WhatsApp messages." />
+          <SectionTitle id="biz-title" icon={Building2} title="Business identity" hint="Who your clients see on paperwork and messages. Changes also show on PDFs and receipts you open again." />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Business name *" htmlFor="businessName">
+            <Field label="Business name *" htmlFor="businessName" hint="On invoices, receipts and reminder messages">
               <input id="businessName" name="businessName" required maxLength={80} defaultValue={s.businessName} className="input" />
             </Field>
-            <Field label="Phone (shown on invoices)" htmlFor="businessPhone">
+            <Field label="Phone" htmlFor="businessPhone" hint="Printed on invoice PDFs. Leave empty to hide it">
               <input id="businessPhone" name="businessPhone" maxLength={30} defaultValue={s.businessPhone} className="input" />
             </Field>
-            <Field label="Invoice number prefix" htmlFor="invoicePrefix" hint="Example: DAE gives DAE-2026-0001">
+            <Field label="Invoice number prefix" htmlFor="invoicePrefix" hint="Letters, digits or dashes. DAE gives DAE-2026-0001. Stored numbers do not change; very old payments without one follow the new prefix">
               <input id="invoicePrefix" name="invoicePrefix" required maxLength={12} defaultValue={s.invoicePrefix} className="input" />
             </Field>
           </div>
@@ -46,13 +46,13 @@ export default async function SettingsPage() {
         <section id="money" className="card scroll-mt-24 p-6 sm:p-7" aria-labelledby="money-title">
           <SectionTitle id="money-title" icon={Wallet} title="Payments and GST" hint="How you get paid and what tax lines appear." />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Your UPI ID" htmlFor="businessUpiId" hint="Due invoices get a pay-by-UPI QR code">
+            <Field label="Your UPI ID" htmlFor="businessUpiId" hint="Adds a pay-by-UPI QR code to due invoices and the UPI ID to reminder messages">
               <input id="businessUpiId" name="businessUpiId" maxLength={80} autoCapitalize="none" defaultValue={s.businessUpiId} className="input" />
             </Field>
-            <Field label="Your GST number" htmlFor="businessGstin" hint="Leave empty if you do not charge GST">
+            <Field label="Your GST number" htmlFor="businessGstin" hint="Printed on invoice PDFs when a GST rate is set, which also titles them Tax Invoice">
               <input id="businessGstin" name="businessGstin" maxLength={15} autoCapitalize="characters" defaultValue={s.businessGstin} className="input uppercase" />
             </Field>
-            <Field label="GST rate (%)" htmlFor="gstRate" hint="0 or empty = no GST lines. Amounts you record are treated as GST-inclusive">
+            <Field label="GST rate (%)" htmlFor="gstRate" hint="Adds GST lines to invoice PDFs; 0 or empty adds none. Amounts you record are treated as GST-inclusive">
               <input id="gstRate" name="gstRate" type="number" min="0" max="50" step="0.01" defaultValue={s.gstRate || ""} className="input" />
             </Field>
           </div>
@@ -61,17 +61,17 @@ export default async function SettingsPage() {
         <section id="terms-section" className="card scroll-mt-24 p-6 sm:p-7" aria-labelledby="terms-title">
           <SectionTitle id="terms-title" icon={FileText} title="Terms on invoices and receipts" hint="Printed on page 2 of every PDF and on the receipt page. Write in plain English." />
           <div className="space-y-4">
-            <Field label="Refund policy" htmlFor="refundPolicy">
-              <input id="refundPolicy" name="refundPolicy" required maxLength={300} defaultValue={s.refundPolicy} className="input" />
+            <Field label="Refund policy *" htmlFor="refundPolicy" hint="Up to 300 characters. Listed first in the terms">
+              <input key={s.refundPolicy} id="refundPolicy" name="refundPolicy" required maxLength={300} defaultValue={s.refundPolicy} className="input" />
             </Field>
-            <Field label="Monthly work timeline" htmlFor="timeline" hint='One line per step: "Day 1 to 2 | What happens"'>
-              <textarea id="timeline" name="timeline" rows={6} defaultValue={timelineToText(s.timeline)} className="input font-mono text-xs" />
+            <Field label="Monthly work timeline" htmlFor="timeline" hint='One line per step: "Day 1 to 2 | What happens". Leave empty for the default wording'>
+              <textarea key={timelineToText(s.timeline)} id="timeline" name="timeline" rows={6} defaultValue={timelineToText(s.timeline)} className="input font-mono text-xs" />
             </Field>
-            <Field label="What happens after the client pays" htmlFor="afterPayment" hint="One point per line">
-              <textarea id="afterPayment" name="afterPayment" rows={5} defaultValue={s.afterPayment.join("\n")} className="input" />
+            <Field label="What happens after the client pays" htmlFor="afterPayment" hint="One point per line. Leave empty for the default wording">
+              <textarea key={s.afterPayment.join("\n")} id="afterPayment" name="afterPayment" rows={5} defaultValue={s.afterPayment.join("\n")} className="input" />
             </Field>
-            <Field label="Other terms" htmlFor="terms" hint="One point per line. The refund policy is always added at the top">
-              <textarea id="terms" name="terms" rows={8} defaultValue={s.terms.join("\n")} className="input" />
+            <Field label="Other terms" htmlFor="terms" hint="One point per line, after the refund policy. Leave empty for the default wording">
+              <textarea key={s.terms.join("\n")} id="terms" name="terms" rows={8} defaultValue={s.terms.join("\n")} className="input" />
             </Field>
           </div>
           <p className="mt-3 text-xs text-muted">Currently {s.timeline.length} timeline steps, {parseLines(s.afterPayment.join("\n")).length} after-payment points and {s.terms.length + 1} terms.</p>

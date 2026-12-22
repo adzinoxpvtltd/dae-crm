@@ -4,12 +4,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Activity, BarChart3, BellRing, ChevronsLeft, DatabaseBackup, Settings as SettingsIcon, CreditCard, KeyRound, LayoutDashboard, LogOut, MoreHorizontal,
-  Plus, UserCog, Users, Wallet, X,
+  Activity, BarChart3, BellRing, ChevronsLeft, DatabaseBackup, Settings as SettingsIcon, CreditCard, KeyRound, LayoutDashboard, Lightbulb, LogOut, MoreHorizontal,
+  Plus, UserCog, Users, Wallet, X, Workflow,
 } from "lucide-react";
 import type { Role } from "@/lib/types";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { CommandSearch, type SearchRoute } from "./CommandSearch";
+import { Drawer } from "./Drawer";
 import { Menu } from "./Menu";
 import { Logo, LogoMark } from "./Logo";
 import { InstallButton } from "./InstallApp";
@@ -21,6 +22,8 @@ const NAV = [
   { href: "/clients", label: "Clients", icon: Users, managerOnly: false, tab: true },
   { href: "/payments", label: "Payments", icon: CreditCard, managerOnly: false, tab: true },
   { href: "/reminders", label: "Reminders", icon: BellRing, managerOnly: false, tab: true },
+  { href: "/intelligence", label: "Intelligence", icon: Lightbulb, managerOnly: false, tab: false },
+  { href: "/automations", label: "Automations", icon: Workflow, managerOnly: true, tab: false },
   { href: "/reports", label: "Reports", icon: BarChart3, managerOnly: true, tab: false },
   { href: "/team", label: "Team", icon: UserCog, managerOnly: true, tab: false },
   { href: "/activity", label: "Activity", icon: Activity, managerOnly: false, tab: false },
@@ -48,8 +51,8 @@ export function AppShell({
 }) {
   const [more, setMore] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const moreBtn = useRef<HTMLButtonElement>(null);
-  const sheet = useRef<HTMLElement>(null);
+  // Tooltip for the collapsed rail. One floating element, so the scrolling list can never clip it.
+  const [tip, setTip] = useState<{ label: string; top: number; el: HTMLElement } | null>(null);
   const path = usePathname();
   const navRef = useRef<HTMLElement>(null);
   const [pill, setPill] = useState<{ top: number; height: number } | null>(null);
@@ -77,26 +80,27 @@ export function AppShell({
     return () => window.removeEventListener("resize", place);
   }, [place]);
 
-  // Mobile menu behaves like a real modal: focus moves in, Tab stays inside, Escape closes, focus returns to "More".
-  useEffect(() => {
-    if (!more) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const focusables = () => Array.from(sheet.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])') ?? []);
-    focusables()[0]?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { setMore(false); return; }
-      if (e.key !== "Tab") return;
-      const f = focusables();
-      if (!f.length) return;
-      const first = f[0], last = f[f.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    };
-    document.addEventListener("keydown", onKey);
-    const trigger = moreBtn.current;
-    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prev; trigger?.focus(); };
-  }, [more]);
+  useEffect(() => { setMore(false); setTip(null); }, [path, collapsed]);
+  const showTip = (el: HTMLElement, label: string) => {
+    if (!collapsed) return;
+    const r = el.getBoundingClientRect();
+    setTip({ label, el, top: r.top + r.height / 2 });
+  };
+  // Focusing or hovering an item can scroll the list, so the tooltip moves with its item instead of vanishing.
+  const followTip = () => setTip((t) => {
+    if (!t) return t;
+    const r = t.el.getBoundingClientRect();
+    return { ...t, top: r.top + r.height / 2 };
+  });
+  // Up and Down move through the sidebar, in addition to Tab.
+  const arrows = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const all = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("a[href]"));
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    if (at < 0) return;
+    e.preventDefault();
+    all[(at + (e.key === "ArrowDown" ? 1 : -1) + all.length) % all.length].focus();
+  };
 
   const link = ({ href, label, icon: Icon }: (typeof NAV)[number], onNavigate?: () => void, glide = false) => {
     const active = isActive(href);
@@ -106,7 +110,12 @@ export function AppShell({
         href={href}
         onClick={onNavigate}
         aria-current={active ? "page" : undefined}
+        aria-label={label}
         data-nav-active={active && glide ? "" : undefined}
+        onMouseEnter={glide ? (e) => showTip(e.currentTarget, label) : undefined}
+        onMouseLeave={glide ? () => setTip(null) : undefined}
+        onFocus={glide ? (e) => showTip(e.currentTarget, label) : undefined}
+        onBlur={glide ? () => setTip(null) : undefined}
         className={`group relative z-10 flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-200 ${
           active ? "text-strong" : "text-muted hover:bg-ink-700/70 hover:text-strong"
         } ${active && !glide ? "bg-ink-700" : ""}`}
@@ -115,7 +124,6 @@ export function AppShell({
           <Icon className="size-[18px]" aria-hidden />
         </span>
         <span className="sb-label">{label}</span>
-        <span role="tooltip" className="sb-tip">{label}</span>
       </Link>
     );
   };
@@ -126,7 +134,7 @@ export function AppShell({
       if (!g.length) return null;
       return (
         <div key={title} className="mb-5">
-          <p className="sb-label mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-muted">{title}</p>
+          <p className="sb-label mb-2 px-3 text-[11px] font-bold uppercase tracking-[0.16em] text-muted">{title}</p>
           <div className="sb-rule mx-3 mb-2 hidden h-px bg-line-soft" />
           <div className="space-y-1">{g.map((n) => link(n, onNavigate, glide))}</div>
         </div>
@@ -144,7 +152,7 @@ export function AppShell({
   const userBlock = (
     <div className="p-3">
       <div className="border-t border-line-soft pt-3">
-        <div className="sb-row mb-3 flex items-center gap-3">
+        <div className="sb-row mb-3 flex items-center gap-3" title={`${name} (${role})`}>
           <span className="avatar size-10">{initials}</span>
           <div className="sb-label min-w-0">
             <p className="truncate text-sm font-semibold text-strong">{name}</p>
@@ -168,8 +176,8 @@ export function AppShell({
       </a>
       <RouteProgress />
 
-      <aside className="sb fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-line-soft bg-ink-900 lg:flex print:!hidden">
-        <div className="relative mx-4 mb-6 flex items-center justify-between border-b border-line-soft pb-5 pt-6">
+      <aside className="sb fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-line-soft bg-sidebar lg:flex print:!hidden">
+        <div className="brand-rule relative mx-4 mb-5 flex items-center justify-between pb-5 pt-6">
           <span className="sb-label"><Logo /></span>
           <span className="sb-mini hidden"><LogoMark size={26} /></span>
         </div>
@@ -182,7 +190,7 @@ export function AppShell({
         >
           <ChevronsLeft className={`size-4 transition-transform duration-300 ${collapsed ? "rotate-180" : ""}`} aria-hidden />
         </button>
-        <nav ref={navRef} aria-label="Main" className="relative flex-1 overflow-x-clip overflow-y-auto px-3">
+        <nav ref={navRef} aria-label="Main" onKeyDown={arrows} onScroll={followTip} className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3">
           {pill && (
             <span
               aria-hidden
@@ -196,16 +204,19 @@ export function AppShell({
         </nav>
         {userBlock}
       </aside>
+      {tip && collapsed && <span role="tooltip" className="rail-tip" style={{ top: tip.top }}>{tip.label}</span>}
 
       <div className="sb-offset print:!pl-0">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line-soft bg-[var(--glass-strong)] px-4 backdrop-blur sm:px-8 print:!hidden">
-          <span className="lg:hidden"><LogoMark size={24} /></span>
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line-soft bg-header px-3 backdrop-blur sm:gap-3 sm:px-8 print:!hidden">
+          <Link href="/dashboard" className="shrink-0 lg:hidden" aria-label="Dashboard"><LogoMark size={22} /></Link>
+          <span className="min-w-0 truncate border-l border-line pl-3 text-sm font-semibold text-strong max-[359px]:hidden md:hidden">{NAV.find((n) => isActive(n.href))?.label ?? "Workspace"}</span>
           <Breadcrumbs />
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
             <CommandSearch routes={routes} />
             <Menu label="Quick actions" triggerClass="btn-primary hidden sm:inline-flex" trigger={<><Plus className="size-4" aria-hidden /> New</>}>
-              <Link href="/payments/new" className={menuItem}><Wallet className="size-4 text-accent-400" aria-hidden /> Add payment</Link>
-              <Link href="/clients/new" className={menuItem}><Users className="size-4 text-accent-400" aria-hidden /> Add client</Link>
+              {(path.startsWith("/clients") ? [1, 0] : [0, 1]).map((i) => i === 0
+                ? <Link key="pay" href="/payments/new" className={menuItem}><Wallet className="size-4 text-accent-400" aria-hidden /> Add payment</Link>
+                : <Link key="client" href="/clients/new" className={menuItem}><Users className="size-4 text-accent-400" aria-hidden /> Add client</Link>)}
             </Menu>
             <NotificationBell />
             <ThemeToggle />
@@ -225,13 +236,13 @@ export function AppShell({
           </div>
         </header>
 
-        <main id="content" className="mx-auto max-w-7xl px-4 py-6 pb-32 sm:px-8 lg:py-10 lg:pb-12">
+        <main id="content" data-module={path.split("/")[1]} className="mx-auto max-w-7xl px-4 py-6 pb-32 sm:px-8 lg:py-10 lg:pb-12">
           {children}
         </main>
       </div>
 
       {/* Mobile bottom tab bar */}
-      <nav aria-label="Primary" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-5 rounded-2xl border border-line bg-ink-900 p-1 shadow-[var(--shadow-pop)] lg:hidden print:!hidden">
+      <nav aria-label="Primary" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-5 rounded-2xl border border-line bg-sidebar p-1 shadow-[var(--shadow-pop)] lg:hidden print:!hidden">
         {NAV.filter((n) => n.tab).map(({ href, label, icon: Icon }) => {
           const active = isActive(href);
           return (
@@ -241,30 +252,25 @@ export function AppShell({
             </Link>
           );
         })}
-        <button ref={moreBtn} type="button" onClick={() => setMore(true)} aria-label="More menu" aria-haspopup="dialog" aria-expanded={more}
-          className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted active:scale-95">
+        <button type="button" onClick={() => setMore(true)} aria-label="More menu" aria-haspopup="dialog" aria-expanded={more}
+          className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-muted active:scale-95">
           <MoreHorizontal className="size-5" aria-hidden />More
         </button>
       </nav>
 
-      {more && (
-        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <button type="button" tabIndex={-1} aria-hidden className="absolute inset-0 bg-black/70 [animation:fade-in_0.2s_both]" onClick={() => setMore(false)} />
-          <aside ref={sheet} className="sheet-enter absolute inset-x-3 bottom-3 max-h-[88vh] overflow-y-auto rounded-3xl border border-line bg-ink-900 pb-1">
-            <div className="flex items-center justify-between px-5 pt-4">
-              <Logo />
-              <button type="button" aria-label="Close menu" onClick={() => setMore(false)} className="btn-ghost size-10 p-0"><X className="size-5" /></button>
-            </div>
-            <nav aria-label="All pages" className="p-3 pb-0">{navLinks(() => setMore(false))}</nav>
-            {userBlock}
-          </aside>
+      <Drawer open={more} onClose={() => setMore(false)} label="Menu">
+        <div className="brand-rule mx-5 flex items-center justify-between pb-4 pt-5">
+          <Logo />
+          <button type="button" aria-label="Close menu" onClick={() => setMore(false)} className="btn-ghost size-11 p-0"><X className="size-5" aria-hidden /></button>
         </div>
-      )}
+        <nav aria-label="All pages" className="p-3 pb-0">{navLinks(() => setMore(false))}</nav>
+        {userBlock}
+      </Drawer>
     </div>
   );
 }
 
-/** Thin gradient bar that sweeps across the top on every route change. */
+/** Thin champagne bar that sweeps across the top on every route change. */
 function RouteProgress() {
   const path = usePathname();
   const first = useRef(true);

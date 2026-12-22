@@ -37,6 +37,8 @@ export function ActionForm({
   className = "space-y-4",
   secondary,
   keepValues = false,
+  guardUnsaved = false,
+  confirmSubmit,
 }: {
   action: (prev: FormState, fd: FormData) => Promise<FormState>;
   submitLabel: string;
@@ -45,13 +47,39 @@ export function ActionForm({
   secondary?: React.ReactNode;
   /** For forms that edit something saved: keep what was typed after a save instead of clearing the form. */
   keepValues?: boolean;
+  /** Ask before leaving the page while there are typed changes that were not saved. */
+  guardUnsaved?: boolean;
+  /** Ask first. With `fields`, only when one of those inputs differs from the value the page loaded with. */
+  confirmSubmit?: { message: string; fields?: string[] };
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const { toast } = useToast();
   const formRef = useRef<HTMLFormElement>(null);
   const [saved, setSaved] = useState(false);
+  const dirty = useRef(false);
 
   useEffect(() => {
+    if (!guardUnsaved) return;
+    const onUnload = (e: BeforeUnloadEvent) => { if (dirty.current) e.preventDefault(); };
+    // In-app links do not unload the page, so they are caught before the router sees the click.
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement).closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!dirty.current || !a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      if (a.target === "_blank" || a.hasAttribute("download") || a.getAttribute("href")?.startsWith("#")) return;
+      if (window.confirm("Leave this page? Your changes are not saved.")) dirty.current = false;
+      else { e.preventDefault(); e.stopPropagation(); }
+    };
+    window.addEventListener("beforeunload", onUnload);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", onUnload);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [guardUnsaved]);
+
+  useEffect(() => {
+    // A refused save keeps the changes unsaved.
+    if (state.error) dirty.current = true;
     if (state.ok) {
       toast(state.ok, "success");
       setSaved(true);
@@ -77,10 +105,19 @@ export function ActionForm({
         ref={formRef}
         method="post"
         className={className}
+        onInput={() => { dirty.current = true; }}
         onSubmit={(e) => {
           e.preventDefault();
           if (pending) return; // keeps the button focusable (aria-disabled) while blocking a double submit
+          const form = e.currentTarget;
+          const changed = (name: string) => {
+            const el = form.elements.namedItem(name);
+            if (el instanceof HTMLSelectElement) return [...el.options].some((o) => o.selected !== o.defaultSelected);
+            return el instanceof HTMLInputElement && el.value !== el.defaultValue;
+          };
+          if (confirmSubmit && (!confirmSubmit.fields || confirmSubmit.fields.some(changed)) && !window.confirm(confirmSubmit.message)) return;
           const data = new FormData(e.currentTarget);
+          dirty.current = false; // saving, and a successful save may move to another page
           startTransition(() => formAction(data));
         }}
       >
@@ -92,7 +129,7 @@ export function ActionForm({
         )}
         {state.error && hasFieldErrors && (
           <p role="alert" className="rounded-xl border border-bad/40 bg-bad/10 px-3.5 py-2.5 text-sm text-bad">
-            Please fix the highlighted fields.
+            Please fix: {[...new Set(Object.values(state.fieldErrors ?? {}))].join(". ")}
           </p>
         )}
         <div className="flex flex-wrap items-center gap-3">

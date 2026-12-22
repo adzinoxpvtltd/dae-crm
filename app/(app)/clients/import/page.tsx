@@ -29,9 +29,9 @@ export default async function ImportClientsPage() {
       />
       <div className="grid items-start gap-4 lg:grid-cols-[1.2fr_1fr]">
         <section className="card min-w-0 p-5 sm:p-7">
-          <SectionTitle icon={Upload} title="Upload" hint="Check the file first, then import." />
+          <SectionTitle icon={Upload} title="Upload and check" hint="Nothing is saved until you confirm the import." />
           <ImportForm action={importClientsAction} />
-          <p className="mt-4 text-xs text-muted">Clients that already exist (same mobile and name) are skipped. Check the file first, then import.</p>
+          <p className="mt-4 text-xs text-muted">Clients that already exist (same mobile and name) are skipped.</p>
         </section>
         <section className="card min-w-0 p-5 sm:p-7">
           <SectionTitle icon={Columns3} title="Columns" hint="Fields marked * are required." />

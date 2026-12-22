@@ -20,6 +20,8 @@ export function CommandSearch({ routes }: { routes: SearchRoute[] }) {
   const [clients, setClients] = useState<ClientRow[] | null>(null);
   const [failed, setFailed] = useState(false);
   const loadedAt = useRef(0);
+  const results = useRef<HTMLUListElement>(null);
+  useEffect(() => { results.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" }); }, [at]);
 
   const show = useCallback(() => {
     setQ(""); setAt(0); setOpen(true);
@@ -63,10 +65,10 @@ export function CommandSearch({ routes }: { routes: SearchRoute[] }) {
 
   return (
     <>
-      <button type="button" onClick={show} aria-haspopup="dialog" aria-label="Search" className="flex h-10 items-center gap-2.5 rounded-xl border border-line-soft bg-ink-800 px-3 text-sm text-muted transition hover:border-accent-700 hover:text-strong sm:w-64">
+      <button type="button" onClick={show} aria-haspopup="dialog" aria-label="Search" title="Search (/ or Ctrl+K)" className="flex h-11 min-w-11 items-center justify-center gap-2.5 rounded-xl border border-line-soft bg-ink-800 px-3 text-sm text-muted transition hover:border-accent-700 hover:text-strong sm:h-10 sm:justify-start md:w-64">
         <Search className="size-4 shrink-0" aria-hidden />
-        <span className="hidden sm:inline">Search clients and pages</span>
-        <span className="kbd ml-auto hidden sm:inline" aria-hidden>/</span>
+        <span className="hidden md:inline">Search clients and pages</span>
+        <span className="kbd ml-auto hidden md:inline" aria-hidden>/</span>
       </button>
 
       <dialog
@@ -83,7 +85,7 @@ export function CommandSearch({ routes }: { routes: SearchRoute[] }) {
             value={q}
             onChange={(e) => { setQ(e.target.value); setAt(0); }}
             onKeyDown={(e) => {
-              if (e.key === "ArrowDown") { e.preventDefault(); setAt((i) => Math.min(hits.length - 1, i + 1)); }
+              if (e.key === "ArrowDown") { e.preventDefault(); setAt((i) => Math.max(0, Math.min(hits.length - 1, i + 1))); }
               else if (e.key === "ArrowUp") { e.preventDefault(); setAt((i) => Math.max(0, i - 1)); }
               else if (e.key === "Enter" && hits[at]) { e.preventDefault(); go(hits[at].href); }
             }}
@@ -98,7 +100,8 @@ export function CommandSearch({ routes }: { routes: SearchRoute[] }) {
           />
           <span className="kbd">Esc</span>
         </div>
-        <ul id={list} role="listbox" aria-label="Results" className="max-h-[52vh] overflow-y-auto p-2">
+        <ul ref={results} id={list} role="listbox" aria-label="Results" className="max-h-[52dvh] overflow-y-auto p-2">
+          {!!q.trim() && !clients && !failed && [0, 1].map((i) => <li key={`s${i}`} role="presentation" className="skeleton mx-1 mb-2 h-11" />)}
           {hits.map((h, i) => (
             <li key={h.href} role="presentation">
               {h.group !== hits[i - 1]?.group && <p className="px-3 pb-1 pt-3 text-[10px] font-bold uppercase tracking-[0.18em] text-muted" aria-hidden>{h.group}</p>}

@@ -5,7 +5,7 @@ const base = { clientName: "X", amount: 100, method: "Cash" as const, upiId: "",
 
 async function main() {
   process.env.MOCK_SHEETS = "1"; // demo sheets in memory; set before the data layer loads
-  const { createPayment, getClient, listClients, listPayments, updateClient } = await import("../lib/db");
+  const { createPayment, deleteClientForever, voidPayment, getClient, listClients, listPayments, updateClient } = await import("../lib/db");
   const c = (await listClients())[0];
 
   // Double submit with the same key at the same moment: one payment, one duplicate flag.
@@ -33,6 +33,19 @@ async function main() {
   assert.equal(after!.notes, "hello");
   assert.equal(after!.name, before!.name);
   assert.equal(after!.monthlyAmount, before!.monthlyAmount);
+
+  // Cells typed by hand into the sheet: DD-MM-YYYY is not year 12, and "15,000" is not zero.
+  await updateClient(c.id, { dueDate: "12-05-2026", totalAmount: "₹15,000" as unknown as number });
+  const typed = await getClient(c.id);
+  assert.equal(typed!.dueDate, "2026-05-12");
+  assert.equal(typed!.totalAmount, 15000);
+  await updateClient(c.id, { dueDate: "05/13/2026" });
+  assert.equal((await getClient(c.id))!.dueDate, "", "an impossible date never bills");
+
+  // The holder of the latest invoice number cannot be deleted, so the number is never issued twice.
+  for (const p of (await listPayments()).filter((x) => x.clientId === c.id)) await voidPayment(p.id, "test", "U");
+  await assert.rejects(deleteClientForever(c.id), /latest invoice number/);
+  assert.ok(await getClient(c.id));
 
   console.log("db mock checks passed", nos.join(", "));
 }

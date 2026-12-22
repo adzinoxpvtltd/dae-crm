@@ -25,7 +25,7 @@ export function Logo({ stacked = false, width }: { stacked?: boolean; width?: nu
       <LogoMark size={h} />
       <div className={stacked ? "" : "border-l border-line pl-3"}>
         <p className="whitespace-nowrap text-[13px] font-extrabold leading-none tracking-tight text-strong">Digital Ads Expert</p>
-        <p className="mt-1 text-[10px] font-semibold uppercase leading-none tracking-[0.2em] text-muted">CRM Suite</p>
+        <p className="mt-1 text-[11px] font-semibold uppercase leading-none tracking-[0.2em] text-muted">CRM Suite</p>
       </div>
     </div>
   );

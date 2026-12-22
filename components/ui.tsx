@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { ArrowDownRight, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import type { PaymentState } from "@/lib/finance";
 import { daysUntil } from "@/lib/utils";
 import { FieldError } from "./ActionForm";
-import { CountText } from "./Motion";
 
 export function PageHeader({
   title,
@@ -33,43 +32,6 @@ export function SectionTitle({ icon: Icon, title, hint, id }: { icon?: LucideIco
       <div>
         <h2 id={id} className="display text-lg leading-6">{title}</h2>
         {hint && <p className="mt-0.5 text-sm text-muted">{hint}</p>}
-      </div>
-    </div>
-  );
-}
-
-export function StatCard({
-  label,
-  value,
-  tone = "default",
-  hint,
-  icon: Icon,
-  trend,
-}: {
-  label: string;
-  value: string;
-  tone?: "default" | "accent" | "ok" | "bad";
-  hint?: string;
-  icon?: LucideIcon;
-  /** Percentage change vs the previous period. null = no comparison available. */
-  trend?: number | null;
-}) {
-  const color = { default: "", accent: "!text-accent-400", ok: "!text-ok", bad: "!text-bad" }[tone];
-  return (
-    <div className="card card-hover">
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-semibold text-muted">{label}</p>
-        {Icon && <Icon className="size-4 shrink-0 text-faint" aria-hidden />}
-      </div>
-      <p className={`figure mt-3 text-[1.7rem] leading-none ${color}`}><CountText text={value} /></p>
-      <div className="mt-2 flex min-h-4 flex-wrap items-center gap-2 text-xs text-muted">
-        {trend !== undefined && trend !== null && (
-          <span className={`inline-flex items-center gap-0.5 font-bold ${trend >= 0 ? "text-ok" : "text-bad"}`}>
-            {trend >= 0 ? <ArrowUpRight className="size-3.5" aria-hidden /> : <ArrowDownRight className="size-3.5" aria-hidden />}
-            {Math.abs(trend)}%
-          </span>
-        )}
-        {hint && <span>{hint}</span>}
       </div>
     </div>
   );

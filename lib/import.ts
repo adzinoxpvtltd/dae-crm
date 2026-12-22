@@ -16,6 +16,17 @@ export const CSV_TEMPLATE = [
   "Neha Gupta,9876500006,,,Neha Boutique,Meta Ads Course,one-time,,45000,2026-12-10,2026-11-25,,,lead,",
 ].join("\r\n");
 
+export interface ImportPreviewRow {
+  name: string;
+  mobile: string;
+  business: string;
+  billingType: "monthly" | "one-time";
+  amount: number;
+  dueDate: string;
+  stage: string;
+  assignee: string;
+}
+
 export interface ImportState {
   error?: string;
   ok?: string;
@@ -26,6 +37,8 @@ export interface ImportState {
     duplicates: number;
     errors: { line: number; message: string }[];
     imported?: number;
+    /** first rows that are ready to import; only sent after a check */
+    preview?: ImportPreviewRow[];
   };
 }
 
