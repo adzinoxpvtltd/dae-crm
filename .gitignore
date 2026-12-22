@@ -1,0 +1,15 @@
+node_modules
+.next
+out
+next-env.d.ts
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+*.pem
+*service-account*.json
+.vercel
+samples
+
+# real client data used for local preview
+local-data

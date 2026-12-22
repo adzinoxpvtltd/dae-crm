@@ -1,0 +1,47 @@
+{
+  "name": "digital-ads-expert-crm",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DIGITAL ADS EXPERT CRM - clients, payments, reminders and team on Google Sheets",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test:db": "node --conditions=react-server --import tsx tests/db-mock.check.ts",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "setup:sheets": "node --conditions=react-server --env-file=.env.local --import tsx scripts/setup-sheets.ts",
+    "bootstrap:owner": "node --conditions=react-server --env-file=.env.local --import tsx scripts/bootstrap-owner.ts",
+    "reset:owner": "node --conditions=react-server --env-file=.env.local --import tsx scripts/reset-owner-password.ts"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
+    "bcryptjs": "^3.0.3",
+    "fflate": "^0.8.3",
+    "google-auth-library": "^11.3.3",
+    "jose": "^6.2.15",
+    "lucide-react": "^1.67.0",
+    "next": "^16.4.5",
+    "pdf-lib": "^1.17.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "regenerator-runtime": "^0.14.1",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.4",
+    "@types/node": "^22.20.5",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "sharp": "^0.35.5",
+    "tailwindcss": "^4.3.4",
+    "tsx": "^4.23.15",
+    "typescript": "5.9"
+  }
+}
