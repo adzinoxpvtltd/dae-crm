@@ -40,7 +40,7 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
                       <Link href={`/reminders/${r.id}`} className="btn-primary min-h-8 px-3 py-1">Open WhatsApp</Link>
                     )}
                     {(r.status === "Pending" || r.status === "Approved") && (isManager(user) || r.requestedBy === user.id) && (
-                      <ConfirmForm action={cancelReminderAction} confirmMessage="Cancel this reminder?" label="Cancel" className="rounded-lg px-2 py-1 text-xs font-semibold text-bad transition hover:bg-bad/15">
+                      <ConfirmForm action={cancelReminderAction} confirmMessage="Cancel this reminder?" label="Cancel reminder" cancelLabel="Keep it" className="rounded-lg px-2 py-1 text-xs font-semibold text-bad transition hover:bg-bad/15">
                         <input type="hidden" name="id" value={r.id} />
                       </ConfirmForm>
                     )}

@@ -14,21 +14,26 @@ export const metadata = { title: "Clients" };
 
 type Search = { q?: string; status?: string; stage?: string; page?: string; sort?: string; dir?: string };
 
-function ContactLinks({ mobile, name }: { mobile: string; name: string }) {
+function ContactLinks({ mobile, whatsapp, name }: { mobile: string; whatsapp: string; name: string }) {
   const n = normalizeMobile(mobile);
+  const wa = normalizeMobile(whatsapp) ?? n;
   return (
     <span className="inline-flex items-center gap-1">
       <a href={`tel:+91${n ?? mobile}`} aria-label={`Call ${name}`} className="grid size-8 place-items-center rounded-lg text-muted transition hover:bg-ink-700 hover:text-accent-400">
         <Phone className="size-4" aria-hidden />
       </a>
-      {n && (
-        <a href={`https://wa.me/91${n}`} target="_blank" rel="noopener noreferrer" aria-label={`Open WhatsApp chat with ${name}`} className="grid size-8 place-items-center rounded-lg text-muted transition hover:bg-ink-700 hover:text-ok">
+      {wa && (
+        <a href={`https://wa.me/91${wa}`} target="_blank" rel="noopener noreferrer" aria-label={`Open WhatsApp chat with ${name}`} className="grid size-8 place-items-center rounded-lg text-muted transition hover:bg-ink-700 hover:text-ok">
           <MessageCircle className="size-4" aria-hidden />
         </a>
       )}
     </span>
   );
 }
+
+const RemindLink = ({ id }: { id: string }) => (
+  <Link href={`/clients/${id}#remind`} className="btn-ghost min-h-9 px-3 py-1 text-xs">Remind</Link>
+);
 
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
@@ -158,7 +163,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                 </dl>
                 <div className="mt-3 flex items-center justify-between border-t border-line-soft pt-3">
                   <span className="text-sm text-muted">{c.mobile}</span>
-                  <ContactLinks mobile={c.mobile} name={c.name} />
+                  <span className="flex items-center gap-1"><ContactLinks mobile={c.mobile} whatsapp={c.whatsapp} name={c.name} />{s.outstanding > 0 && <RemindLink id={c.id} />}</span>
                 </div>
               </li>
             ))}
@@ -185,7 +190,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                         <span><span className="block font-semibold text-strong hover:text-accent-400">{c.name}</span><span className="block text-xs text-muted">{c.business || c.id}</span></span>
                       </Link>
                     </td>
-                    <td className="td"><div className="flex items-center gap-1">{c.mobile}<ContactLinks mobile={c.mobile} name={c.name} /></div></td>
+                    <td className="td"><div className="flex items-center gap-1">{c.mobile}<ContactLinks mobile={c.mobile} whatsapp={c.whatsapp} name={c.name} />{s.outstanding > 0 && <RemindLink id={c.id} />}</div></td>
                     <td className="td hidden 2xl:table-cell">{formatDateTime(c.setupAt)}</td>
                     <td className="td">{formatDate(s.nextDue)}<DueBadge date={s.nextDue} show={s.nextAmount > 0} /></td>
                     <td className="td">{s.monthly ? `${formatINR(rateFor(c, today))}/month` : `${formatINR(s.total)} one-time`}</td>

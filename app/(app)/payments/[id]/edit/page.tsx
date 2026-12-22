@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
 import { requireManager } from "@/lib/auth";
 import { getClient, getPayment, listClients } from "@/lib/db";
-import { PAYMENT_METHODS } from "@/lib/validation";
+import { MethodFields } from "@/components/PaymentFields";
 import { formatDateTime, isoToIstInput } from "@/lib/utils";
 import { ActionForm } from "@/components/ActionForm";
 import { Banknote, CreditCard } from "lucide-react";
@@ -35,11 +35,7 @@ export default async function EditPaymentPage({ params }: { params: Promise<{ id
             <Field label="Amount received (INR) *" htmlFor="amount">
               <input id="amount" name="amount" type="number" min="0.01" step="0.01" required defaultValue={p.amount} className="input" />
             </Field>
-            <Field label="Payment method *" htmlFor="method">
-              <select id="method" name="method" required defaultValue={p.method} className="input">
-                {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
-              </select>
-            </Field>
+            <MethodFields method={p.method} upiName={p.upiName} upiId={p.upiId} />
           </div>
           </section>
           <section className="card p-6 sm:p-7" aria-labelledby="pe-2">
@@ -50,12 +46,6 @@ export default async function EditPaymentPage({ params }: { params: Promise<{ id
             </Field>
             <Field label="Transaction reference" htmlFor="reference">
               <input id="reference" name="reference" maxLength={120} defaultValue={p.reference} className="input" />
-            </Field>
-            <Field label="UPI payer name" htmlFor="upiName" hint="Required for UPI payments">
-              <input id="upiName" name="upiName" maxLength={120} defaultValue={p.upiName} className="input" />
-            </Field>
-            <Field label="UPI ID" htmlFor="upiId" hint="Example: name@bank">
-              <input id="upiId" name="upiId" maxLength={80} autoCapitalize="none" defaultValue={p.upiId} className="input" />
             </Field>
           </div>
           <div className="mt-4">

@@ -57,6 +57,8 @@ test("reminder message mentions amount and business", () => {
   const m = defaultReminderMessage({ clientName: "Ravi", outstanding: 5000, dueDate: "2026-11-10", business: "Digital Ads Expert" });
   assert.match(m, /Hello Ravi/);
   assert.match(m, /5,000/);
+  assert.doesNotMatch(m, /UPI/);
+  assert.match(defaultReminderMessage({ clientName: "Ravi", outstanding: 1, dueDate: "2026-11-10", business: "B", upiId: "b@upi" }), /pay by UPI to: b@upi/);
 });
 
 test("csv cells are protected against formula injection", () => {

@@ -86,6 +86,7 @@ export default async function ClientProfilePage({
     outstanding: s.nextAmount,
     dueDate: s.nextDue,
     business: settings.businessName,
+    upiId: settings.businessUpiId,
   });
 
   const rateRows = (client.rateHistory.length ? client.rateHistory : [{ from: client.dueDate, amount: client.monthlyAmount }])
@@ -219,18 +220,18 @@ export default async function ClientProfilePage({
           )}
         </section>
 
-        <section className="card" aria-labelledby="remind">
+        <section className="card scroll-mt-24" aria-labelledby="remind">
           <h2 id="remind" className="mb-4 flex items-center gap-2 text-base font-bold tracking-tight text-strong">
-            <BellRing className="size-4 text-accent-400" aria-hidden /> Request payment reminder
+            <BellRing className="size-4 text-accent-400" aria-hidden /> {user.role === "owner" ? "WhatsApp payment reminder" : "Request payment reminder"}
           </h2>
           {s.nextAmount > 0 && billable ? (
-            <ActionForm action={requestReminderAction} submitLabel="Send for approval">
+            <ActionForm action={requestReminderAction} submitLabel={user.role === "owner" ? "Continue to WhatsApp" : "Send for approval"}>
               <input type="hidden" name="clientId" value={id} />
               <div>
                 <label htmlFor="message" className="label">Message</label>
                 <textarea id="message" name="message" rows={8} maxLength={1000} required defaultValue={defaultMessage} className="input" />
               </div>
-              <p className="text-xs text-muted">An admin or the owner must approve before the WhatsApp message can be opened.</p>
+              <p className="text-xs text-muted">{user.role === "owner" ? "Next screen opens WhatsApp. You press Send there yourself." : "An admin or the owner must approve before the WhatsApp message can be opened."}</p>
             </ActionForm>
           ) : (
             <p className="text-sm text-muted">No pending payment, so no reminder is needed.</p>

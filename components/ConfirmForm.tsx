@@ -13,6 +13,7 @@ export function ConfirmForm({
   label,
   className = "btn-danger",
   confirmLabel,
+  cancelLabel = "Cancel",
   dialogFields,
   children,
 }: {
@@ -21,6 +22,7 @@ export function ConfirmForm({
   label: string;
   className?: string;
   confirmLabel?: string;
+  cancelLabel?: string;
   dialogFields?: React.ReactNode;
   children?: React.ReactNode;
 }) {
@@ -59,7 +61,7 @@ export function ConfirmForm({
           <p className="text-sm text-muted">{confirmMessage}</p>
           {dialogFields && <div className="mt-4">{dialogFields}</div>}
           <div className="mt-6 flex justify-end gap-3">
-            <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
+            <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>{cancelLabel}</button>
             <button type="submit" className="btn-primary">{confirmLabel ?? label}</button>
           </div>
         </div>

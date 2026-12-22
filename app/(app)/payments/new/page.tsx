@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { listClients, listPayments } from "@/lib/db";
 import { summarizeClient } from "@/lib/finance";
 import { canViewClient } from "@/lib/permissions";
-import { PAYMENT_METHODS } from "@/lib/validation";
+import { ClientAmountFields, MethodFields } from "@/components/PaymentFields";
 import { formatDate, formatINR, isoToIstInput } from "@/lib/utils";
 import { ActionForm } from "@/components/ActionForm";
 import { Banknote, CreditCard } from "lucide-react";
@@ -42,39 +42,26 @@ export default async function NewPaymentPage({ searchParams }: { searchParams: P
             <section className="card p-6 sm:p-7" aria-labelledby="pay-who">
             <SectionTitle id="pay-who" icon={Banknote} title="Amount and client" hint="Who paid and how much was received." />
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Client *" htmlFor="clientId">
-                <select id="clientId" name="clientId" required defaultValue={selected} className="input">
-                  <option value="" disabled>Select client</option>
-                  {options.map(({ c, s }) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} · {s.outstanding > 0 ? `pending ${formatINR(s.outstanding)}` : `next ${formatINR(s.nextAmount)}`} · due {formatDate(s.nextDue)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Amount received (INR) *" htmlFor="amount">
-                <input id="amount" name="amount" type="number" min="0.01" step="0.01" required className="input" />
-              </Field>
+              <ClientAmountFields
+                selected={selected ?? ""}
+                options={options.map(({ c, s }) => ({
+                  id: c.id,
+                  label: `${c.name} · ${s.outstanding > 0 ? `pending ${formatINR(s.outstanding)}` : `next ${formatINR(s.nextAmount)}`} · due ${formatDate(s.nextDue)}`,
+                  due: Math.min(s.outstanding > 0 ? s.outstanding : s.nextAmount, s.maxPayable),
+                  max: s.maxPayable,
+                  pending: s.outstanding > 0,
+                }))}
+              />
             </div>
             </section>
 
             <section className="card p-6 sm:p-7" aria-labelledby="pay-how">
             <SectionTitle id="pay-how" icon={CreditCard} title="Payment details" hint="Method, time and the proof of payment." />
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Payment method *" htmlFor="method">
-                <select id="method" name="method" required defaultValue="UPI" className="input">
-                  {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
-                </select>
-              </Field>
+              <MethodFields />
               <Field label="Payment date & time *" htmlFor="paidAt" hint="India time (IST)">
                 <input id="paidAt" name="paidAt" type="datetime-local" required
                   defaultValue={isoToIstInput(new Date().toISOString())} className="input" />
-              </Field>
-              <Field label="UPI payer name" htmlFor="upiName" hint="Required for UPI payments">
-                <input id="upiName" name="upiName" maxLength={120} className="input" />
-              </Field>
-              <Field label="UPI ID" htmlFor="upiId" hint="Example: name@bank">
-                <input id="upiId" name="upiId" maxLength={80} autoCapitalize="none" className="input" />
               </Field>
               <Field label="Transaction reference" htmlFor="reference">
                 <input id="reference" name="reference" maxLength={120} className="input" />

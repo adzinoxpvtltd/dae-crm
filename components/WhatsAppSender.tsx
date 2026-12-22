@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { MessageCircle } from "lucide-react";
 import { whatsappUrl } from "@/lib/utils";
-import { ConfirmForm } from "./ConfirmForm";
 
 /**
  * Lets the user edit an approved message, opens WhatsApp click-to-chat in a new tab
@@ -45,16 +44,11 @@ export function WhatsAppSender({
         ) : (
           <span className="btn-ghost cursor-not-allowed opacity-50">Open WhatsApp</span>
         )}
-        <ConfirmForm
-          action={markSent}
-          confirmMessage="Mark as sent only after you pressed Send in WhatsApp. Continue?"
-          label="I sent it, mark as Sent"
-          confirmLabel="Yes, mark as Sent"
-          className="btn-ghost"
-        >
+        <form action={markSent}>
           <input type="hidden" name="id" value={reminderId} />
           <input type="hidden" name="message" value={message} />
-        </ConfirmForm>
+          <button type="submit" className="btn-ghost">I sent it, mark as Sent</button>
+        </form>
       </div>
       <p className="text-xs text-muted">
         WhatsApp opens with the message prefilled. You must press Send there yourself.

@@ -106,11 +106,13 @@ export function defaultReminderMessage(opts: {
   outstanding: number;
   dueDate: string;
   business: string;
+  upiId?: string;
 }): string {
   return [
     `Hello ${opts.clientName},`,
     `This is a friendly reminder from ${opts.business} regarding your pending payment of ${formatINR(opts.outstanding)}.`,
     `Your payment due date is ${formatDate(opts.dueDate)}.`,
+    ...(opts.upiId ? [`You can pay by UPI to: ${opts.upiId}`] : []),
     "Please let us know once the payment is completed.",
     "Thank you,",
     opts.business,

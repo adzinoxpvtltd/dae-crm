@@ -355,9 +355,10 @@ export async function getReminder(id: string): Promise<Reminder | undefined> {
 
 export async function createReminder(
   input: Pick<Reminder, "clientId" | "clientName" | "mobile" | "dueDate" | "message" | "requestedBy">,
+  approvedBy = "",
 ): Promise<Reminder> {
   const rem: Reminder = {
-    ...input, id: newId("REM"), status: "Pending", approvedBy: "", approvedAt: "",
+    ...input, id: newId("REM"), status: approvedBy ? "Approved" : "Pending", approvedBy, approvedAt: approvedBy ? nowIso() : "",
     sentBy: "", sentAt: "", createdAt: nowIso(),
   };
   await appendRow("Reminders", rem as unknown as Row);

@@ -64,6 +64,11 @@ export function ActionForm({
 
   const hasFieldErrors = !!state.fieldErrors && Object.keys(state.fieldErrors).length > 0;
 
+  // On a long form the problem may be off screen: go to the first field that needs fixing.
+  useEffect(() => {
+    if (hasFieldErrors) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [state, hasFieldErrors]);
+
   return (
     <ErrorsCtx.Provider value={state.fieldErrors ?? {}}>
       {/* Submitting through a transition (instead of <form action>) keeps what the user typed when validation fails. */}

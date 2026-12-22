@@ -130,13 +130,13 @@ export default async function DashboardPage() {
           </div>
           <dl className="grid grid-cols-2 gap-3 lg:grid-cols-1 lg:gap-4">
             {[
-              { k: "Outstanding", v: formatINR(totalOutstanding), c: "text-strong" },
-              { k: "Overdue", v: String(overdue.length), c: overdue.length ? "text-bad" : "text-strong" },
-              { k: "Due today", v: String(dueToday.length), c: "text-strong" },
+              { k: "Outstanding", v: formatINR(totalOutstanding), c: "text-strong", href: "" },
+              { k: "Overdue", v: String(overdue.length), c: overdue.length ? "text-bad" : "text-strong", href: "/clients?status=overdue" },
+              { k: "Due today", v: String(dueToday.length), c: "text-strong", href: "" },
             ].map((x, i) => (
               <div key={x.k} className={`${i === 0 ? "col-span-2 lg:col-span-1 " : ""}rounded-2xl border border-line-soft bg-ink-900/40 px-4 py-3 backdrop-blur`}>
                 <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{x.k}</dt>
-                <dd className={`mt-1 text-xl font-extrabold tracking-tight ${x.c}`}><CountText text={x.v} /></dd>
+                <dd className={`mt-1 text-xl font-extrabold tracking-tight ${x.c}`}>{x.href ? <Link href={x.href} className="inline-flex items-center gap-1 underline decoration-dotted underline-offset-4 hover:text-accent-400"><CountText text={x.v} /></Link> : <CountText text={x.v} />}</dd>
               </div>
             ))}
           </dl>
@@ -202,7 +202,10 @@ export default async function DashboardPage() {
                     <Link href={`/clients/${c.id}`} className="font-medium text-strong hover:text-accent-400">{c.name}</Link>
                     <DueBadge date={s.nextDue} />
                   </div>
-                  <span className="text-right"><span className="font-semibold text-strong">{formatINR(s.nextAmount)}</span><span className="block text-xs text-muted">{formatDate(s.nextDue)}</span></span>
+                  <span className="flex items-center gap-3">
+                    <span className="text-right"><span className="font-semibold text-strong">{formatINR(s.nextAmount)}</span><span className="block text-xs text-muted">{formatDate(s.nextDue)}</span></span>
+                    <Link href={`/clients/${c.id}#remind`} className="btn-ghost min-h-9 px-3 py-1 text-xs">Remind</Link>
+                  </span>
                 </li>
               ))}
             </ul>

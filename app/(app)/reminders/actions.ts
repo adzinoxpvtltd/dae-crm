@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { audit, createReminder, getClient, getReminder, listPayments, updateReminder } from "@/lib/db";
+import { audit, createReminder, getClient, getReminder, listPayments, listReminders, updateReminder } from "@/lib/db";
 import { UserError, safeMessage, type FormState, invalid } from "@/lib/errors";
 import { summarizeClient } from "@/lib/finance";
 import { canApproveReminder, canViewClient, isManager } from "@/lib/permissions";
@@ -14,25 +14,33 @@ export async function requestReminderAction(_prev: FormState, fd: FormData): Pro
   const user = await requireUser();
   const parsed = reminderRequestSchema.safeParse(Object.fromEntries(fd));
   if (!parsed.success) return invalid(parsed.error);
+  // The owner would only be approving their own request, so it goes straight to the send screen.
+  const direct = user.role === "owner";
+  let remId: string;
   try {
     const client = await getClient(parsed.data.clientId);
     if (!client || !canViewClient(user, client)) throw new UserError("Client not found");
     const payments = (await listPayments()).filter((p) => p.clientId === client.id);
     const s = summarizeClient(client, payments);
     if (s.nextAmount <= 0) throw new UserError("This client has no pending payment");
-    const rem = await createReminder({
-      clientId: client.id,
-      clientName: client.name,
-      mobile: client.whatsapp || client.mobile,
-      dueDate: s.nextDue,
-      message: parsed.data.message,
-      requestedBy: user.id,
-    });
-    await audit(user, "reminder.request", "reminder", rem.id, client.id);
+    const details = { mobile: client.whatsapp || client.mobile, dueDate: s.nextDue, message: parsed.data.message };
+    // Pressing the button again must not pile up copies of an unsent reminder.
+    const unsent = direct
+      ? (await listReminders()).find((r) => r.clientId === client.id && r.status === "Approved" && r.dueDate === s.nextDue)
+      : undefined;
+    if (unsent) {
+      await updateReminder(unsent.id, details);
+      await audit(user, "reminder.edit", "reminder", unsent.id, client.id);
+      remId = unsent.id;
+    } else {
+      const rem = await createReminder({ clientId: client.id, clientName: client.name, requestedBy: user.id, ...details }, direct ? user.id : "");
+      await audit(user, direct ? "reminder.approved" : "reminder.request", "reminder", rem.id, client.id);
+      remId = rem.id;
+    }
   } catch (e) {
     return { error: safeMessage(e) };
   }
-  redirect(`/reminders?notice=${encodeURIComponent("Reminder sent for approval")}`);
+  redirect(direct ? `/reminders/${remId}` : `/reminders?notice=${encodeURIComponent("Reminder sent for approval")}`);
 }
 
 function fail(message: string): never {
