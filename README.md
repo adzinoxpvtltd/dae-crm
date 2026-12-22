@@ -188,3 +188,14 @@ OWNER_EMAIL=you@example.com OWNER_PASSWORD='NewStrongPass123' npm run reset:owne
 - **Course, not service:** the business sells a *Meta Ads Course* on a *Monthly Plan*. Invoices, the client page and the client form show `Meta Ads Course` (`serviceName()` in `lib/utils.ts`). Old rows that still say "Meta Ads Service" (or hold a stray number) are shown with the new name; saving a client stores it. The page-2 terms/timeline wording lives in the Settings page, edit it there.
 - **UI:** collapsible sidebar, notification bell (`/api/notifications`), breadcrumbs, animated counters, live ticker (has a pause button), route transitions. All motion is turned off by `prefers-reduced-motion`.
 - **Local preview data:** `MOCK_SHEETS=1 npm run dev` reads the CSV backup from `local-data/` (git-ignored and excluded from deploys through `.vercelignore` and `outputFileTracingExcludes`).
+
+### Sheet me purana service naam badalna (ek baar)
+
+Pehle Backup page se backup download karein, phir `.env.local` ke saath:
+
+```
+npm run rename:service          # sirf preview, kuch nahi likhta
+npm run rename:service:apply    # sheet me "Meta Ads Service" -> "Meta Ads Course"
+```
+
+Lagbhag 25 clients me ek-do minute lagte hain (Google ki limit ke liye har client ke beech 3 second ka gap).

@@ -12,7 +12,9 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "setup:sheets": "node --conditions=react-server --env-file=.env.local --import tsx scripts/setup-sheets.ts",
     "bootstrap:owner": "node --conditions=react-server --env-file=.env.local --import tsx scripts/bootstrap-owner.ts",
-    "reset:owner": "node --conditions=react-server --env-file=.env.local --import tsx scripts/reset-owner-password.ts"
+    "reset:owner": "node --conditions=react-server --env-file=.env.local --import tsx scripts/reset-owner-password.ts",
+    "rename:service": "node --conditions=react-server --env-file=.env.local --import tsx scripts/rename-service.ts",
+    "rename:service:apply": "node --conditions=react-server --env-file=.env.local --import tsx scripts/rename-service.ts --apply"
   },
   "engines": {
     "node": "22.x"
