@@ -4,7 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import type { PaymentState } from "@/lib/finance";
 import { daysUntil } from "@/lib/utils";
 import { FieldError } from "./ActionForm";
-import { CountText, TickerBar } from "./Motion";
+import { CountText } from "./Motion";
 
 export function PageHeader({
   title,
@@ -16,22 +16,22 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-strong sm:text-[2rem]">{title}</h1>
-        {subtitle && <p className="mt-1.5 text-sm text-muted">{subtitle}</p>}
+    <header className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-line-soft pb-6">
+      <div className="min-w-0">
+        <h1 className="display text-3xl leading-tight sm:text-4xl">{title}</h1>
+        {subtitle && <p className="mt-2 text-sm text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
-    </div>
+    </header>
   );
 }
 
 export function SectionTitle({ icon: Icon, title, hint, id }: { icon?: LucideIcon; title: string; hint?: string; id?: string }) {
   return (
     <div className="mb-5 flex items-start gap-3">
-      {Icon && <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[image:var(--btn-grad)] text-white shadow-[0_8px_20px_-8px_rgb(76_99_255/0.9)]"><Icon className="size-5" aria-hidden /></span>}
+      {Icon && <span className="avatar size-9"><Icon className="size-[18px]" aria-hidden /></span>}
       <div>
-        <h2 id={id} className="text-base font-bold tracking-tight text-strong">{title}</h2>
+        <h2 id={id} className="display text-lg leading-6">{title}</h2>
         {hint && <p className="mt-0.5 text-sm text-muted">{hint}</p>}
       </div>
     </div>
@@ -54,26 +54,17 @@ export function StatCard({
   /** Percentage change vs the previous period. null = no comparison available. */
   trend?: number | null;
 }) {
-  const color = { default: "text-strong", accent: "text-strong", ok: "text-ok", bad: "text-bad" }[tone];
-  const iconBg = {
-    default: "bg-ink-700/80 text-muted ring-1 ring-line",
-    accent: "bg-[image:var(--btn-grad)] text-white shadow-[0_8px_20px_-8px_rgb(76_99_255/0.9)]",
-    ok: "bg-ok/15 text-ok ring-1 ring-ok/30",
-    bad: "bg-bad/15 text-bad ring-1 ring-bad/30",
-  }[tone];
-  const bar = { default: "from-line to-transparent", accent: "from-accent-500 to-violet/0", ok: "from-ok to-ok/0", bad: "from-bad to-bad/0" }[tone];
+  const color = { default: "", accent: "!text-accent-400", ok: "!text-ok", bad: "!text-bad" }[tone];
   return (
-    <div className="card card-hover group overflow-hidden">
-      <span aria-hidden className={`absolute inset-x-0 top-0 h-px bg-gradient-to-r ${bar} opacity-80`} />
-      <div aria-hidden className="pointer-events-none absolute -right-8 -top-10 size-28 rounded-full bg-accent-500/10 blur-2xl transition duration-500 group-hover:bg-accent-500/20" />
-      <div className="relative flex items-start justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{label}</p>
-        {Icon && <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${iconBg}`}><Icon className="size-[18px]" aria-hidden /></span>}
+    <div className="card card-hover">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-xs font-semibold text-muted">{label}</p>
+        {Icon && <Icon className="size-4 shrink-0 text-faint" aria-hidden />}
       </div>
-      <p className={`relative mt-4 text-[1.65rem] font-extrabold leading-none tracking-tight ${color}`}><CountText text={value} /></p>
-      <div className="relative mt-2.5 flex min-h-4 flex-wrap items-center gap-2 text-xs text-muted">
+      <p className={`figure mt-3 text-[1.7rem] leading-none ${color}`}><CountText text={value} /></p>
+      <div className="mt-2 flex min-h-4 flex-wrap items-center gap-2 text-xs text-muted">
         {trend !== undefined && trend !== null && (
-          <span className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-bold ${trend >= 0 ? "bg-ok/12 text-ok" : "bg-bad/12 text-bad"}`}>
+          <span className={`inline-flex items-center gap-0.5 font-bold ${trend >= 0 ? "text-ok" : "text-bad"}`}>
             {trend >= 0 ? <ArrowUpRight className="size-3.5" aria-hidden /> : <ArrowDownRight className="size-3.5" aria-hidden />}
             {Math.abs(trend)}%
           </span>
@@ -120,25 +111,13 @@ export function DueBadge({ date, show = true }: { date: string; show?: boolean }
 export function Empty({ title, hint, action }: { title: string; hint?: string; action?: React.ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-3 px-4 py-12 text-center">
-      <div className="relative">
-        <div aria-hidden className="absolute inset-0 -z-10 scale-150 rounded-full bg-accent-500/20 blur-2xl" />
-        <svg width="104" height="88" viewBox="0 0 96 80" fill="none" aria-hidden>
-          <defs>
-            <linearGradient id="empty-g" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stopColor="#22d3ee" />
-              <stop offset="0.5" stopColor="#4c63ff" />
-              <stop offset="1" stopColor="#8b5cf6" />
-            </linearGradient>
-          </defs>
-          <rect x="14" y="14" width="68" height="52" rx="12" className="fill-ink-700 stroke-line" strokeWidth="1.5" />
-          <rect x="24" y="26" width="30" height="6" rx="3" className="fill-line" />
-          <rect x="24" y="38" width="48" height="6" rx="3" className="fill-line" />
-          <rect x="24" y="50" width="22" height="6" rx="3" className="fill-line" />
-          <circle cx="74" cy="56" r="14" fill="url(#empty-g)" />
-          <path d="M74 50v12M68 56h12" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
-        </svg>
-      </div>
-      <p className="font-bold text-strong">{title}</p>
+      <svg width="88" height="64" viewBox="0 0 88 64" fill="none" aria-hidden>
+        <path d="M6 52h76" className="stroke-line" strokeWidth="1" />
+        <rect x="20" y="12" width="48" height="40" rx="4" className="stroke-line" strokeWidth="1.5" />
+        <path d="M29 24h30M29 32h20M29 40h25" className="stroke-faint" strokeWidth="1.5" strokeLinecap="round" />
+        <path d="M68 6l2.2 5.8L76 14l-5.8 2.2L68 22l-2.2-5.8L60 14l5.8-2.2z" className="fill-accent-400" />
+      </svg>
+      <p className="display text-lg">{title}</p>
       {hint && <p className="max-w-sm text-sm text-muted">{hint}</p>}
       {action}
     </div>
@@ -271,25 +250,6 @@ export function sortRows<T>(rows: T[], sort: string | undefined, dir: string | u
     const y = get(b);
     return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))) * sign;
   });
-}
-
-/** Endless scrolling strip of live items (pauses on hover). */
-export function Ticker({ items }: { items: { tone: "ok" | "warn" | "bad" | "info"; text: string }[] }) {
-  if (items.length === 0) return null;
-  const dot = { ok: "bg-ok text-ok", warn: "bg-warn text-warn", bad: "bg-bad text-bad", info: "bg-info text-info" };
-  const row = (suffix: string) =>
-    items.map((it, i) => (
-      <span key={`${suffix}${i}`} className="inline-flex shrink-0 items-center gap-2.5 rounded-full border border-line-soft bg-ink-800/60 px-4 py-2 text-sm text-body backdrop-blur">
-        <span className={`ping size-2 rounded-full ${dot[it.tone]}`} aria-hidden />
-        {it.text}
-      </span>
-    ));
-  return (
-    <TickerBar>
-      {row("a")}
-      <span className="ticker-dup contents" aria-hidden>{row("b")}</span>
-    </TickerBar>
-  );
 }
 
 /** Loading placeholder shaped like a list page: title, summary tiles, filter bar and table rows. */

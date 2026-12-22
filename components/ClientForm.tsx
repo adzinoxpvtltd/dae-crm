@@ -23,10 +23,10 @@ export function ClientForm({
   submitLabel: string;
 }) {
   return (
-    <ActionForm action={action} submitLabel={submitLabel} className="max-w-4xl space-y-6">
-      <section className="card p-6 sm:p-7" aria-labelledby="sec-contact">
+    <ActionForm action={action} submitLabel={submitLabel} className="max-w-4xl space-y-4 max-sm:[&_button]:min-h-11">
+      <section className="card p-5 sm:p-7 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8" aria-labelledby="sec-contact">
       <SectionTitle id="sec-contact" icon={UserRound} title="Client details" hint="Who they are and how to reach them." />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid min-w-0 content-start gap-4 sm:grid-cols-2">
         <Field label="Client name *" htmlFor="name">
           <input id="name" name="name" required maxLength={120} defaultValue={client?.name} className="input" />
         </Field>
@@ -48,9 +48,9 @@ export function ClientForm({
       </div>
       </section>
 
-      <section className="card p-6 sm:p-7" aria-labelledby="sec-billing">
+      <section className="card p-5 sm:p-7 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8" aria-labelledby="sec-billing">
       <SectionTitle id="sec-billing" icon={IndianRupee} title="Billing" hint="How much and how often this client pays." />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid min-w-0 content-start gap-4 sm:grid-cols-2">
         <Field label="Billing type *" htmlFor="billingType" hint="Monthly: same amount is due on the same date every month">
           <select id="billingType" name="billingType" defaultValue={client?.billingType ?? "monthly"} disabled={!canEditAmount} className="input">
             <option value="monthly">Monthly</option>
@@ -82,9 +82,9 @@ export function ClientForm({
       </div>
       </section>
 
-      <section className="card p-6 sm:p-7" aria-labelledby="sec-schedule">
+      <section className="card p-5 sm:p-7 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8" aria-labelledby="sec-schedule">
       <SectionTitle id="sec-schedule" icon={CalendarDays} title="Schedule and ownership" hint="Setup date, first due date and who looks after this client." />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid min-w-0 content-start gap-4 sm:grid-cols-2">
         <Field label="Setup date & time *" htmlFor="setupAt" hint="India time (IST)">
           <input id="setupAt" name="setupAt" type="datetime-local" required
             defaultValue={client ? isoToIstInput(client.setupAt) : ""} className="input" />
@@ -105,7 +105,7 @@ export function ClientForm({
       </div>
       </section>
 
-      <section className="card p-6 sm:p-7" aria-labelledby="sec-notes">
+      <section className="card p-5 sm:p-7 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8" aria-labelledby="sec-notes">
       <SectionTitle id="sec-notes" icon={StickyNote} title="Notes" />
       <Field label="Notes" htmlFor="notes">
         <textarea id="notes" name="notes" rows={3} maxLength={1000} defaultValue={client?.notes} className="input" />

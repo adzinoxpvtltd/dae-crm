@@ -43,8 +43,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             onMouseEnter={() => hold(t.id)}
             onMouseLeave={() => t.kind === "success" && arm(t.id, 2500)}
             onFocus={() => hold(t.id)}
-            className={`toast-enter pointer-events-auto relative flex items-start gap-3 overflow-hidden rounded-2xl border px-4 py-3 text-sm shadow-[0_24px_50px_-16px_rgb(0_0_0/0.8)] backdrop-blur-xl ${
-              t.kind === "error" ? "border-bad/50 bg-[var(--glass-strong)] text-bad" : "border-ok/40 bg-[var(--glass-strong)] text-ok"
+            className={`toast-enter pointer-events-auto relative flex items-start gap-3 overflow-hidden rounded-2xl border px-4 py-3 text-sm shadow-[var(--shadow-pop)] ${
+              t.kind === "error" ? "border-bad/50 bg-ink-850 text-bad" : "border-ok/40 bg-ink-850 text-ok"
             }`}
           >
             {t.kind === "error" ? <XCircle className="mt-0.5 size-4 shrink-0" aria-hidden /> : <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />}

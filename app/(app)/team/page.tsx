@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ShieldCheck, UserCheck, UserCog, Users, UserPlus, KeyRound } from "lucide-react";
+import { UserPlus, KeyRound } from "lucide-react";
 import { requireManager } from "@/lib/auth";
 import { listAudit, listClients, listPayments, listUsers } from "@/lib/db";
 import { canManageUser, manageableRoles } from "@/lib/permissions";
@@ -32,7 +32,11 @@ export default async function TeamPage() {
 
   return (
     <>
-      <PageHeader title="Team" subtitle="Accounts, roles and performance" />
+      <PageHeader
+        title="Team"
+        subtitle="Accounts, roles and performance"
+        actions={<a href="#add-member" className="btn-ghost max-sm:min-h-11"><UserPlus className="size-4" aria-hidden /> Add team member</a>}
+      />
 
       {requests.length > 0 && (
         <section className="card mb-6 !border-warn/40 p-6" aria-labelledby="resets">
@@ -51,36 +55,32 @@ export default async function TeamPage() {
         </section>
       )}
 
-      <div className="stagger mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <dl className="stat-strip mb-6 grid-cols-2 lg:grid-cols-4">
         {[
-          { k: "Team members", v: users.length, icon: Users },
-          { k: "Active", v: users.filter((u) => u.status === "active").length, icon: UserCheck },
-          { k: "Owner + admins", v: users.filter((u) => u.role !== "staff").length, icon: ShieldCheck },
-          { k: "Staff", v: users.filter((u) => u.role === "staff").length, icon: UserCog },
-        ].map(({ k, v, icon: Icon }) => (
-          <div key={k} className="card card-hover overflow-hidden">
-            <div aria-hidden className="pointer-events-none absolute -right-8 -top-10 size-28 rounded-full bg-accent-500/10 blur-2xl" />
-            <div className="relative flex items-start justify-between">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{k}</p>
-              <span className="grid size-9 place-items-center rounded-xl bg-ink-700/80 text-accent-400 ring-1 ring-line"><Icon className="size-[18px]" aria-hidden /></span>
-            </div>
-            <p className="relative mt-4 text-3xl font-extrabold leading-none tracking-tight text-strong">{v}</p>
+          { k: "Team members", v: users.length },
+          { k: "Active", v: users.filter((u) => u.status === "active").length },
+          { k: "Owner + admins", v: users.filter((u) => u.role !== "staff").length },
+          { k: "Staff", v: users.filter((u) => u.role === "staff").length },
+        ].map(({ k, v }) => (
+          <div key={k} className="min-w-0 p-5">
+            <dt className="text-xs font-semibold text-muted">{k}</dt>
+            <dd className="figure mt-2 text-3xl leading-none">{v}</dd>
           </div>
         ))}
-      </div>
+      </dl>
 
-      <ul className="stagger grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+      <ul className="card divide-y divide-line-soft p-0" aria-label="Members">
         {users.map((u) => {
           const mine = payments.filter((p) => p.recordedBy === u.id && p.status === "valid");
-          const roleStyle = u.role === "owner" ? "border-violet/40 bg-violet/10 text-violet" : u.role === "admin" ? "border-info/40 bg-info/10 text-info" : "border-line bg-ink-700/60 text-muted";
+          const roleStyle = u.role === "staff" ? "border-line bg-ink-700/60 text-muted" : "border-accent-700 text-accent-400";
           return (
-            <li key={u.id} className="card card-hover flex flex-col">
-              <div className="flex items-start gap-3">
-                <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[image:var(--brand-grad)] text-base font-extrabold text-white shadow-[0_10px_24px_-10px_rgb(76_99_255/0.9)]">
+            <li key={u.id} className="grid min-w-0 gap-4 p-4 sm:p-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)_auto] xl:items-center">
+              <div className="flex min-w-0 items-start gap-3">
+                <span aria-hidden className="avatar size-11">
                   {u.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
                 </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-bold text-strong">{u.name}</p>
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-strong">{u.name}</p>
                   <p className="truncate text-xs text-muted">{u.email}</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     <span className={`badge capitalize ${roleStyle}`}>{u.role}</span>
@@ -88,27 +88,27 @@ export default async function TeamPage() {
                   </div>
                 </div>
               </div>
-              <dl className="mt-5 grid grid-cols-2 gap-2 text-sm">
+              <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
                 {[
                   ["Assigned clients", String(clients.filter((c) => c.assignedTo === u.id && c.status === "active").length)],
                   ["Clients added", String(clients.filter((c) => c.createdBy === u.id).length)],
                   ["Payments entered", String(mine.length)],
                   ["Amount entered", formatINR(mine.reduce((s, p) => s + p.amount, 0))],
                 ].map(([k, v]) => (
-                  <div key={k} className="rounded-xl border border-line-soft bg-ink-900/40 px-3 py-2">
-                    <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">{k}</dt>
-                    <dd className="mt-0.5 font-extrabold tracking-tight text-strong">{v}</dd>
+                  <div key={k} className="min-w-0 border-l border-line-soft pl-3">
+                    <dt className="text-xs text-muted">{k}</dt>
+                    <dd className="figure mt-1 break-words text-lg leading-tight">{v}</dd>
                   </div>
                 ))}
               </dl>
-              <Link href={`/team/${u.id}`} className="btn-ghost mt-5 w-full">{canManageUser(actor, u) ? "Manage" : "View"}</Link>
+              <Link href={`/team/${u.id}`} className="btn-ghost max-sm:min-h-11" aria-label={`${canManageUser(actor, u) ? "Manage" : "View"} ${u.name}`}>{canManageUser(actor, u) ? "Manage" : "View"}</Link>
             </li>
           );
         })}
       </ul>
 
-      <div className="card mt-8 max-w-2xl p-6 sm:p-7">
-        <SectionTitle icon={UserPlus} title="Add team member" hint="They can sign in right away with the temporary password." />
+      <section id="add-member" className="card mt-8 max-w-3xl scroll-mt-24 p-6 sm:p-7" aria-labelledby="add-h">
+        <SectionTitle id="add-h" icon={UserPlus} title="Add team member" hint="They can sign in right away with the temporary password." />
         <ActionForm action={createUserAction} submitLabel="Create account">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Full name *" htmlFor="name"><input id="name" name="name" required maxLength={100} className="input" /></Field>
@@ -123,7 +123,7 @@ export default async function TeamPage() {
             </Field>
           </div>
         </ActionForm>
-      </div>
+      </section>
     </>
   );
 }

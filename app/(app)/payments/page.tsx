@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Banknote, Download, FileDown, Plus, Receipt, Ban } from "lucide-react";
+import { Download, FileDown, Pencil, Plus, Receipt } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { listClients, listPayments, listUsers } from "@/lib/db";
 import { canViewClient, isManager } from "@/lib/permissions";
@@ -43,45 +43,61 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const params = { clientId: sp.clientId, from: sp.from, to: sp.to, sort: sp.sort, dir: sp.dir };
   const sortProps = { basePath: "/payments", params, sort: sp.sort ?? "date", dir: sp.dir ?? "desc" };
 
-  const rowActions = (pay: (typeof rows)[number]) => (
-    <div className="flex items-center gap-1.5 max-md:flex-wrap">
-      <Link href={`/payments/${pay.id}/receipt`} className="rounded-lg px-2 py-1 text-xs font-semibold text-accent-400 transition hover:bg-accent-500/15">Receipt</Link>
-      <a href={`/api/invoice/payment/${pay.id}`} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-accent-400 transition hover:bg-accent-500/15">
-        <FileDown className="size-3.5" aria-hidden /> PDF
-      </a>
-      {manager && pay.status === "valid" && (
-        <Link href={`/payments/${pay.id}/edit`} className="rounded-lg px-2 py-1 text-xs font-semibold text-accent-400 transition hover:bg-accent-500/15">Edit</Link>
-      )}
-      {manager && pay.status === "valid" && (
-        <ConfirmForm
-          action={voidPaymentAction}
-          confirmMessage="The payment stays in the history but no longer counts toward the client's balance."
-          label="Void"
-          confirmLabel="Void payment"
-          className="rounded-lg px-2 py-1 text-xs font-semibold text-bad transition hover:bg-bad/15"
-          dialogFields={
-            <>
-              <label htmlFor={`reason-${pay.id}`} className="label">Reason (required)</label>
-              <input id={`reason-${pay.id}`} name="reason" required maxLength={300} className="input" />
-            </>
-          }
-        >
-          <input type="hidden" name="id" value={pay.id} />
-        </ConfirmForm>
-      )}
-      {manager && pay.status === "void" && (
-        <ConfirmForm
-          action={unvoidPaymentAction}
-          confirmMessage={`Make this payment count again? It will be added back to the client's received amount.${pay.voidReason ? ` (It was voided because: ${pay.voidReason})` : ""}`}
-          label="Restore"
-          confirmLabel="Restore payment"
-          className="rounded-lg px-2 py-1 text-xs font-semibold text-ok transition hover:bg-ok/15"
-        >
-          <input type="hidden" name="id" value={pay.id} />
-        </ConfirmForm>
-      )}
-    </div>
-  );
+  // `compact` is the desktop table (icon buttons); the phone cards show words and 44px targets.
+  const rowActions = (pay: (typeof rows)[number], compact = false) => {
+    const size = compact ? "size-8 justify-center" : "min-h-11 gap-1.5 px-3 text-xs";
+    const link = `inline-flex items-center rounded-lg font-semibold text-muted transition hover:bg-ink-700 hover:text-accent-400 ${size}`;
+    const textButton = `inline-flex items-center rounded-lg font-semibold text-xs transition ${compact ? "h-8 px-2" : "min-h-11 px-3"}`;
+    const icon = (Icon: typeof Receipt, text: string) => (
+      <>
+        <Icon className="size-4" aria-hidden />
+        <span className={compact ? "sr-only" : undefined}>{text}</span>
+      </>
+    );
+    return (
+      <div className={`flex items-center gap-0.5 ${compact ? "justify-end" : "flex-wrap"}`}>
+        <Link href={`/payments/${pay.id}/receipt`} className={link} title={compact ? "Receipt" : undefined}>
+          {icon(Receipt, "Receipt")}
+        </Link>
+        <a href={`/api/invoice/payment/${pay.id}`} className={link} title={compact ? "Invoice PDF" : undefined}>
+          {icon(FileDown, "PDF")}
+        </a>
+        {manager && pay.status === "valid" && (
+          <Link href={`/payments/${pay.id}/edit`} className={link} title={compact ? "Edit" : undefined}>
+            {icon(Pencil, "Edit")}
+          </Link>
+        )}
+        {manager && pay.status === "valid" && (
+          <ConfirmForm
+            action={voidPaymentAction}
+            confirmMessage="The payment stays in the history but no longer counts toward the client's balance."
+            label="Void"
+            confirmLabel="Void payment"
+            className={`${textButton} text-bad hover:bg-bad/15`}
+            dialogFields={
+              <>
+                <label htmlFor={`reason-${pay.id}${compact ? "-row" : ""}`} className="label">Reason (required)</label>
+                <input id={`reason-${pay.id}${compact ? "-row" : ""}`} name="reason" required maxLength={300} className="input" />
+              </>
+            }
+          >
+            <input type="hidden" name="id" value={pay.id} />
+          </ConfirmForm>
+        )}
+        {manager && pay.status === "void" && (
+          <ConfirmForm
+            action={unvoidPaymentAction}
+            confirmMessage={`Make this payment count again? It will be added back to the client's received amount.${pay.voidReason ? ` (It was voided because: ${pay.voidReason})` : ""}`}
+            label="Restore"
+            confirmLabel="Restore payment"
+            className={`${textButton} text-ok hover:bg-ok/15`}
+          >
+            <input type="hidden" name="id" value={pay.id} />
+          </ConfirmForm>
+        )}
+      </div>
+    );
+  };
 
   return (
     <>
@@ -90,71 +106,68 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
         subtitle="Every rupee received, with receipts and invoices"
         actions={
           <>
-            {manager && <a href="/api/export/payments" className="btn-ghost"><Download className="size-4" aria-hidden /> Export CSV</a>}
-            <Link href="/payments/new" className="btn-primary"><Plus className="size-4" aria-hidden /> Add payment</Link>
+            {manager && <a href="/api/export/payments" className="btn-ghost max-sm:min-h-11"><Download className="size-4" aria-hidden /> Export CSV</a>}
+            <Link href="/payments/new" className="btn-primary max-sm:min-h-11"><Plus className="size-4" aria-hidden /> Add payment</Link>
           </>
         }
       />
       <ErrorBanner message={sp.error} />
 
-      <section className="card relative mb-6 overflow-hidden p-6 sm:p-7" aria-label="Payments summary">
-        <div aria-hidden className="sheen" />
-        <div aria-hidden className="float-slow pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-ok/15 blur-[90px]" />
-        <div aria-hidden className="float-slow pointer-events-none absolute -bottom-24 left-1/3 size-64 rounded-full bg-accent-500/20 blur-[90px]" style={{ animationDelay: "-5s" }} />
-        <div className="relative grid gap-4 sm:grid-cols-3 xl:grid-cols-[1.3fr_1fr_1fr_1fr] xl:items-center">
-          <div className="sm:col-span-3 xl:col-span-1">
-            <p className="eyebrow">Received in this view</p>
-            <p className="mt-2 text-4xl font-extrabold leading-none tracking-tight text-strong sm:text-5xl"><CountText text={formatINR(validTotal)} /></p>
-          </div>
-          {[
-            { k: "Valid payments", v: String(validCount), icon: Receipt, c: "text-accent-400 bg-accent-500/15 ring-accent-500/25" },
-            { k: "Average payment", v: formatINR(Math.round(avg)), icon: Banknote, c: "text-ok bg-ok/15 ring-ok/25" },
-            { k: "Voided", v: String(voidCount), icon: Ban, c: voidCount ? "text-bad bg-bad/15 ring-bad/25" : "text-muted bg-ink-700 ring-line" },
-          ].map(({ k, v, icon: Icon, c }) => (
-            <div key={k} className="flex items-center gap-3 rounded-2xl border border-line-soft bg-ink-900/40 px-4 py-3 backdrop-blur">
-              <span className={`grid size-10 shrink-0 place-items-center rounded-xl ring-1 ${c}`}><Icon className="size-[18px]" aria-hidden /></span>
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{k}</p>
-                <p className="truncate text-lg font-extrabold tracking-tight text-strong"><CountText text={v} /></p>
-              </div>
-            </div>
-          ))}
+      <section className="stat-strip mb-6 grid-cols-3 lg:grid-cols-[1.7fr_1fr_1fr_1fr]" aria-label="Payments summary">
+        <div className="col-span-3 p-5 sm:p-6 lg:col-span-1">
+          <p className="eyebrow">Received in this view</p>
+          <p className="figure mt-3 break-words text-4xl leading-none sm:text-5xl"><CountText text={formatINR(validTotal)} /></p>
         </div>
+        {[
+          { k: "Valid payments", v: String(validCount), c: "" },
+          { k: "Average payment", v: formatINR(Math.round(avg)), c: "" },
+          { k: "Voided", v: String(voidCount), c: voidCount ? "!text-bad" : "" },
+        ].map(({ k, v, c }) => (
+          <div key={k} className="flex min-w-0 flex-col justify-between gap-3 p-3 sm:p-6">
+            <p className="text-xs font-semibold text-muted">{k}</p>
+            <p className={`figure break-words text-lg leading-none sm:text-2xl ${c}`}><CountText text={v} /></p>
+          </div>
+        ))}
       </section>
 
-      <form className="card mb-6 grid gap-3 p-4 sm:grid-cols-[1fr_160px_160px_auto]">
-        <div>
-          <label htmlFor="clientId" className="sr-only">Client</label>
+      <form className="card mb-6 grid grid-cols-2 items-end gap-3 p-4 lg:grid-cols-[minmax(0,1fr)_11rem_11rem_auto]" aria-label="Filter payments">
+        <div className="col-span-2 min-w-0 lg:col-span-1">
+          <label htmlFor="clientId" className="label">Client</label>
           <select id="clientId" name="clientId" defaultValue={sp.clientId ?? ""} className="input">
             <option value="">All clients</option>
             {clients.filter((c) => visibleIds.has(c.id)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </div>
-        <div><label htmlFor="from" className="sr-only">From date</label><input id="from" name="from" type="date" defaultValue={sp.from} className="input" /></div>
-        <div><label htmlFor="to" className="sr-only">To date</label><input id="to" name="to" type="date" defaultValue={sp.to} className="input" /></div>
-        <button type="submit" className="btn-ghost">Filter</button>
+        <div className="min-w-0"><label htmlFor="from" className="label">From</label><input id="from" name="from" type="date" defaultValue={sp.from} className="input min-w-0" /></div>
+        <div className="min-w-0"><label htmlFor="to" className="label">To</label><input id="to" name="to" type="date" defaultValue={sp.to} className="input min-w-0" /></div>
+        <button type="submit" className="btn-ghost col-span-2 min-h-11 lg:col-span-1">Filter</button>
       </form>
 
       {p.rows.length === 0 ? (
-        <div className="card"><Empty title="No payments found" hint="Payments you record will appear here." action={<Link href="/payments/new" className="btn-primary"><Plus className="size-4" aria-hidden /> Add payment</Link>} /></div>
+        <div className="card"><Empty title="No payments found" hint="Payments you record will appear here." action={<Link href="/payments/new" className="btn-primary max-sm:min-h-11"><Plus className="size-4" aria-hidden /> Add payment</Link>} /></div>
       ) : (
         <>
           <ul className="space-y-3 md:hidden">
-            {p.rows.map((pay) => (
-              <li key={pay.id} className="card card-hover p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <Link href={`/clients/${pay.clientId}`} className="block truncate font-semibold text-strong hover:text-accent-400">{pay.clientName}</Link>
-                    <p className="text-xs text-muted">{formatDateTime(pay.paidAt)}</p>
+            {p.rows.map((pay) => {
+              const voided = pay.status === "void";
+              return (
+                <li key={pay.id} className={`card p-4 ${voided ? "!border-bad/40" : ""}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link href={`/clients/${pay.clientId}`} className="block truncate font-semibold text-strong hover:text-accent-400">{pay.clientName}</Link>
+                      <p className="text-xs text-muted">{formatDateTime(pay.paidAt)}</p>
+                    </div>
+                    <p className={`figure shrink-0 text-xl ${voided ? "!text-muted line-through" : ""}`}>{formatINR(pay.amount)}</p>
                   </div>
-                  <p className="text-lg font-bold text-ok">{formatINR(pay.amount)}</p>
-                </div>
-                <p className="mt-2 text-sm text-muted">
-                  {pay.method}{pay.upiName ? ` · ${pay.upiName}` : ""}{pay.upiId ? ` · ${pay.upiId}` : ""} <Badge value={pay.status} />
-                </p>
-                <div className="mt-3 border-t border-line pt-3 text-sm">{rowActions(pay)}</div>
-              </li>
-            ))}
+                  <div className="mt-3 flex items-start justify-between gap-3 text-sm text-muted">
+                    <p className="min-w-0 break-words">{pay.method}{pay.upiName ? ` · ${pay.upiName}` : ""}{pay.upiId ? ` · ${pay.upiId}` : ""}</p>
+                    <Badge value={pay.status} />
+                  </div>
+                  {voided && pay.voidReason && <p className="mt-1 break-words text-xs text-bad">Voided: {pay.voidReason}</p>}
+                  <div className="mt-3 border-t border-line-soft pt-2">{rowActions(pay)}</div>
+                </li>
+              );
+            })}
           </ul>
 
           <div className="hidden md:block">
@@ -163,23 +176,41 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
                 <SortTh label="Date & time" field="date" {...sortProps} />
                 <SortTh label="Client" field="client" {...sortProps} />
                 <SortTh label="Amount" field="amount" {...sortProps} />
-                <th className="th hidden 2xl:table-cell">Method</th><th className="th">Method / UPI</th><th className="th hidden 2xl:table-cell">Recorded by</th>
-                <th className="th">Status</th><th className="th">Actions</th>
+                <th className="th">Method</th>
+                <th className="th hidden 2xl:table-cell">Recorded by</th>
+                <th className="th">Status</th>
+                <th className="th sticky right-0 bg-ink-800 !text-right">Actions</th>
               </tr></thead>
               <tbody className="divide-y divide-line-soft">
-                {p.rows.map((pay) => (
-                  <tr key={pay.id}>
-                    <td className="td">{formatDateTime(pay.paidAt)}</td>
-                    <td className="td"><Link href={`/clients/${pay.clientId}`} className="inline-flex items-center gap-2.5 font-semibold text-strong hover:text-accent-400">
-                      <span className="grid size-8 place-items-center rounded-lg bg-accent-500/15 text-xs font-extrabold text-accent-400 ring-1 ring-accent-500/25">{pay.clientName.slice(0, 1).toUpperCase()}</span>{pay.clientName}</Link></td>
-                    <td className={`td text-base font-extrabold tracking-tight ${pay.status === "valid" ? "text-ok" : "text-muted line-through"}`}>{formatINR(pay.amount)}</td>
-                    <td className="td hidden 2xl:table-cell">{pay.method}</td>
-                    <td className="td"><span className="mr-2 rounded-md border border-line bg-ink-700/60 px-1.5 py-0.5 text-[11px] font-semibold text-muted">{pay.method}</span>{pay.upiName ? `${pay.upiName}${pay.upiId ? ` · ${pay.upiId}` : ""}` : ""}</td>
-                    <td className="td hidden 2xl:table-cell">{nameOf.get(pay.recordedBy) ?? "-"}</td>
-                    <td className="td"><Badge value={pay.status} /></td>
-                    <td className="td">{rowActions(pay)}</td>
-                  </tr>
-                ))}
+                {p.rows.map((pay) => {
+                  const voided = pay.status === "void";
+                  return (
+                    <tr key={pay.id} className={`group ${voided ? "bg-bad/5" : ""}`}>
+                      <td className="td !whitespace-normal !px-3 text-muted"><span className="block w-28">{formatDateTime(pay.paidAt)}</span></td>
+                      <td className="td !px-3">
+                        <Link href={`/clients/${pay.clientId}`} className="flex items-center gap-2.5 font-semibold text-strong hover:text-accent-400">
+                          <span className="avatar size-8" aria-hidden>{pay.clientName.slice(0, 1).toUpperCase()}</span>
+                          <span className="block max-w-44 truncate" title={pay.clientName}>{pay.clientName}</span>
+                        </Link>
+                        {voided && pay.voidReason && <p className="mt-1 max-w-52 truncate text-xs text-bad" title={pay.voidReason}>Voided: {pay.voidReason}</p>}
+                      </td>
+                      <td className={`td figure !px-3 text-base ${voided ? "!text-muted line-through" : ""}`}>{formatINR(pay.amount)}</td>
+                      <td className="td !px-3">
+                        <span className="block font-medium text-strong">{pay.method}</span>
+                        {pay.upiName && (
+                          <span className="block max-w-40 truncate text-xs text-muted" title={`${pay.upiName}${pay.upiId ? ` · ${pay.upiId}` : ""}`}>
+                            {pay.upiName}{pay.upiId ? ` · ${pay.upiId}` : ""}
+                          </span>
+                        )}
+                      </td>
+                      <td className="td hidden !px-3 2xl:table-cell">{nameOf.get(pay.recordedBy) ?? "-"}</td>
+                      <td className="td !px-3"><Badge value={pay.status} /></td>
+                      <td className={`td sticky right-0 border-l border-line-soft !px-2 ${voided ? "bg-[color-mix(in_srgb,var(--bad)_5%,var(--ink-800))]" : "bg-ink-800 group-hover:bg-ink-850"}`}>
+                        {rowActions(pay, true)}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </TableWrap>
           </div>

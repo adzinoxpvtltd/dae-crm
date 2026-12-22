@@ -38,16 +38,16 @@ export function WhatsAppSender({
       {!url && <p role="alert" className="text-sm text-bad">This client's mobile number is not valid for WhatsApp.</p>}
       <div className="flex flex-wrap gap-3">
         {url ? (
-          <a href={url} target="_blank" rel="noopener noreferrer" className="btn-primary">
+          <a href={url} target="_blank" rel="noopener noreferrer" className="btn-primary max-sm:min-h-11 max-sm:w-full">
             <MessageCircle className="size-4" aria-hidden /> Open WhatsApp
           </a>
         ) : (
-          <span className="btn-ghost cursor-not-allowed opacity-50">Open WhatsApp</span>
+          <span className="btn-ghost cursor-not-allowed opacity-50 max-sm:min-h-11 max-sm:w-full">Open WhatsApp</span>
         )}
-        <form action={markSent}>
+        <form action={markSent} className="max-sm:w-full">
           <input type="hidden" name="id" value={reminderId} />
           <input type="hidden" name="message" value={message} />
-          <button type="submit" className="btn-ghost">I sent it, mark as Sent</button>
+          <button type="submit" className="btn-ghost max-sm:min-h-11 max-sm:w-full">I sent it, mark as Sent</button>
         </form>
       </div>
       <p className="text-xs text-muted">

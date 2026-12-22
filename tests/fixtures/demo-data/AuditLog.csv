@@ -1,0 +1,7 @@
+id,at,userId,userName,action,entity,entityId,detail
+LOG-DEMO0000,2026-12-22T09:15:00.000Z,USR-DEMO0001,Aarav Owner,payment.create,payment,PAY-DEMO0001,"CLT-DEMO0001 ₹10,000"
+LOG-DEMO0001,2026-12-22T08:15:00.000Z,USR-DEMO0003,Kabir Staff,reminder.request,reminder,REM-DEMO0001,CLT-DEMO0002
+LOG-DEMO0002,2026-12-22T07:15:00.000Z,USR-DEMO0001,Aarav Owner,client.create,client,CLT-DEMO0012,Pooja Shetty
+LOG-DEMO0003,2026-12-21T09:15:00.000Z,USR-DEMO0002,Meera Admin,invoice.download,payment,PAY-DEMO0002,
+LOG-DEMO0004,2026-12-21T08:15:00.000Z,USR-DEMO0003,Kabir Staff,note.add,client,CLT-DEMO0004,
+LOG-DEMO0005,2026-12-21T07:15:00.000Z,USR-DEMO0001,Aarav Owner,settings.update,settings,business,

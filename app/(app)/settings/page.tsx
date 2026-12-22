@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { Building2, FileText, RotateCcw } from "lucide-react";
+import { Building2, FileText, Wallet } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { parseLines, timelineToText } from "@/lib/settings-core";
@@ -18,9 +18,18 @@ export default async function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" subtitle="Business details and the terms printed on every invoice and receipt" />
-      <ActionForm action={saveSettingsAction} submitLabel="Save settings" keepValues className="max-w-4xl space-y-6">
-        <section className="card p-6 sm:p-7" aria-labelledby="biz">
-          <SectionTitle id="biz" icon={Building2} title="Business details" hint="Shown on invoices, receipts and WhatsApp messages." />
+      <div className="grid gap-6 lg:grid-cols-[11rem_minmax(0,1fr)]">
+      <nav aria-label="Settings sections" className="lg:sticky lg:top-24 lg:self-start">
+        <ul className="flex flex-wrap gap-1 lg:flex-col lg:border-l lg:border-line-soft">
+          {[["#biz", "Business identity"], ["#money", "Payments and GST"], ["#terms-section", "Invoice terms"]].map(([href, label]) => (
+            <li key={href}><a href={href} className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-muted hover:text-accent-400 lg:min-h-9">{label}</a></li>
+          ))}
+        </ul>
+      </nav>
+      <div className="min-w-0 max-w-4xl">
+      <ActionForm action={saveSettingsAction} submitLabel="Save settings" keepValues className="space-y-4">
+        <section id="biz" className="card scroll-mt-24 p-6 sm:p-7" aria-labelledby="biz-title">
+          <SectionTitle id="biz-title" icon={Building2} title="Business identity" hint="Shown on invoices, receipts and WhatsApp messages." />
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Business name *" htmlFor="businessName">
               <input id="businessName" name="businessName" required maxLength={80} defaultValue={s.businessName} className="input" />
@@ -28,11 +37,17 @@ export default async function SettingsPage() {
             <Field label="Phone (shown on invoices)" htmlFor="businessPhone">
               <input id="businessPhone" name="businessPhone" maxLength={30} defaultValue={s.businessPhone} className="input" />
             </Field>
-            <Field label="Your UPI ID" htmlFor="businessUpiId" hint="Due invoices get a pay-by-UPI QR code">
-              <input id="businessUpiId" name="businessUpiId" maxLength={80} autoCapitalize="none" defaultValue={s.businessUpiId} className="input" />
-            </Field>
             <Field label="Invoice number prefix" htmlFor="invoicePrefix" hint="Example: DAE gives DAE-2026-0001">
               <input id="invoicePrefix" name="invoicePrefix" required maxLength={12} defaultValue={s.invoicePrefix} className="input" />
+            </Field>
+          </div>
+        </section>
+
+        <section id="money" className="card scroll-mt-24 p-6 sm:p-7" aria-labelledby="money-title">
+          <SectionTitle id="money-title" icon={Wallet} title="Payments and GST" hint="How you get paid and what tax lines appear." />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Your UPI ID" htmlFor="businessUpiId" hint="Due invoices get a pay-by-UPI QR code">
+              <input id="businessUpiId" name="businessUpiId" maxLength={80} autoCapitalize="none" defaultValue={s.businessUpiId} className="input" />
             </Field>
             <Field label="Your GST number" htmlFor="businessGstin" hint="Leave empty if you do not charge GST">
               <input id="businessGstin" name="businessGstin" maxLength={15} autoCapitalize="characters" defaultValue={s.businessGstin} className="input uppercase" />
@@ -43,7 +58,7 @@ export default async function SettingsPage() {
           </div>
         </section>
 
-        <section className="card p-6 sm:p-7" aria-labelledby="terms-title">
+        <section id="terms-section" className="card scroll-mt-24 p-6 sm:p-7" aria-labelledby="terms-title">
           <SectionTitle id="terms-title" icon={FileText} title="Terms on invoices and receipts" hint="Printed on page 2 of every PDF and on the receipt page. Write in plain English." />
           <div className="space-y-4">
             <Field label="Refund policy" htmlFor="refundPolicy">
@@ -63,14 +78,16 @@ export default async function SettingsPage() {
         </section>
       </ActionForm>
 
-      <div className="mt-4 max-w-4xl">
+      <div className="mt-4">
         <ConfirmForm
           action={resetTermsAction}
           confirmMessage="Replace the refund policy, timeline and terms with the built-in default wording? Your business details stay."
           label="Reset terms to default wording"
           confirmLabel="Reset terms"
-          className="btn-ghost"
+          className="btn-ghost max-sm:min-h-11"
         />
+      </div>
+      </div>
       </div>
     </>
   );

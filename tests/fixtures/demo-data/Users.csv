@@ -1,0 +1,4 @@
+id,name,email,role,status,failedLogins,lockedUntil,createdAt,updatedAt
+USR-DEMO0001,Aarav Owner,owner@demo.test,owner,active,0,,2026-12-01T10:00:00.000Z,2026-12-01T10:00:00.000Z
+USR-DEMO0002,Meera Admin,admin@demo.test,admin,active,0,,2026-12-01T10:00:00.000Z,2026-12-01T10:00:00.000Z
+USR-DEMO0003,Kabir Staff,staff@demo.test,staff,active,0,,2026-12-01T10:00:00.000Z,2026-12-01T10:00:00.000Z

@@ -98,69 +98,55 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       />
 
       <div className="mb-6 flex flex-wrap items-end gap-3 print:hidden">
-        <nav aria-label="Period" className="flex gap-1 rounded-2xl border border-line-soft bg-ink-800/60 p-1 backdrop-blur">
+        <nav aria-label="Period" className="flex gap-1 max-w-full rounded-2xl border border-line-soft bg-ink-800 p-1">
           {chips.map(([value, label]) => (
             <Link key={value} href={`/reports?preset=${value}`} aria-current={range.preset === value ? "page" : undefined}
-              className={`btn min-h-9 rounded-xl px-4 ${range.preset === value ? "bg-[image:var(--btn-grad)] text-white shadow-[0_6px_18px_-6px_rgb(76_99_255/0.9)]" : "text-muted hover:text-strong"}`}>{label}</Link>
+              className={`btn min-h-11 rounded-xl px-3 sm:min-h-9 sm:px-4 ${range.preset === value ? "bg-ink-700 text-accent-400" : "text-muted hover:text-strong"}`}>{label}</Link>
           ))}
         </nav>
         <form className="flex flex-wrap items-end gap-2">
-          <div><label htmlFor="from" className="label">From</label><input id="from" name="from" type="date" required defaultValue={range.from} className="input h-10 py-0" /></div>
-          <div><label htmlFor="to" className="label">To</label><input id="to" name="to" type="date" required defaultValue={range.to} className="input h-10 py-0" /></div>
-          <button type="submit" className={range.preset === "custom" ? "btn-primary" : "btn-ghost"}>Apply range</button>
+          <div><label htmlFor="from" className="label">From</label><input id="from" name="from" type="date" required defaultValue={range.from} className="input h-11 py-0 sm:h-10" /></div>
+          <div><label htmlFor="to" className="label">To</label><input id="to" name="to" type="date" required defaultValue={range.to} className="input h-11 py-0 sm:h-10" /></div>
+          <button type="submit" className={`btn-ghost max-sm:min-h-11 ${range.preset === "custom" ? "!border-accent-400" : ""}`}>Apply range</button>
         </form>
       </div>
 
-      <section className="card relative mb-6 overflow-hidden p-6 sm:p-8" aria-label="Period summary">
-        <div aria-hidden className="sheen" />
-        <div aria-hidden className="float-slow pointer-events-none absolute -right-20 -top-24 size-80 rounded-full bg-accent-500/25 blur-[90px]" />
-        <div aria-hidden className="float-slow pointer-events-none absolute -bottom-28 left-1/4 size-72 rounded-full bg-violet/20 blur-[90px]" style={{ animationDelay: "-5s" }} />
-        <div className="relative grid gap-8 md:grid-cols-[auto_1fr] md:items-center">
-          <div className="relative mx-auto size-40 shrink-0" role="img" aria-label={`Collection rate ${rate === null ? "not available" : rate + "%"}`}>
-            <svg viewBox="0 0 120 120" className="size-full -rotate-90">
-              <defs><linearGradient id="rate-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#22d3ee" /><stop offset="0.5" stopColor="#4c63ff" /><stop offset="1" stopColor="#a78bfa" /></linearGradient></defs>
-              <circle cx="60" cy="60" r="50" fill="none" stroke="var(--ink-700)" strokeWidth="10" />
-              <circle cx="60" cy="60" r="50" fill="none" stroke="url(#rate-g)" strokeWidth="10" strokeLinecap="round" pathLength="100"
-                strokeDasharray={`${Math.min(100, rate ?? 0)} 100`} style={{ filter: "drop-shadow(0 0 8px rgb(76 99 255 / 0.8))", animation: "draw 1.2s cubic-bezier(0.22,1,0.36,1) both", ["--len" as string]: 100 }} />
-            </svg>
-            <div className="absolute inset-0 grid place-items-center text-center">
-              <div>
-                <p className="text-3xl font-extrabold tracking-tight text-strong"><CountText text={rate === null ? "-" : `${rate}%`} /></p>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Collected</p>
-              </div>
+      <section className="stat-strip mb-4 lg:grid-cols-[1.6fr_1fr]" aria-label="Period summary">
+        <div className="min-w-0 p-6 sm:p-8 lg:row-span-3">
+          <p className="eyebrow">Received · {range.label}</p>
+          <p className="figure mt-4 break-words text-4xl leading-none sm:text-6xl"><CountText text={formatINR(received)} /></p>
+          <div className="mt-8">
+            <div className="mb-2 flex justify-between gap-3 text-xs text-muted">
+              <span>Collection rate</span>
+              <span className="font-bold text-accent-400">{rate === null ? "-" : `${rate}%`}</span>
             </div>
-          </div>
-          <div>
-            <p className="eyebrow">Received · {range.label}</p>
-            <p className="mt-2 text-5xl font-extrabold leading-none tracking-tight text-strong sm:text-6xl"><CountText text={formatINR(received)} /></p>
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {[
-                { k: "Expected billing", v: formatINR(expected) },
-                { k: "Payments", v: String(inRange.length) },
-                { k: "Clients paid", v: String(byClient.size) },
-              ].map((x) => (
-                <div key={x.k} className="rounded-2xl border border-line-soft bg-ink-900/40 px-4 py-3 backdrop-blur">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{x.k}</p>
-                  <p className="mt-1 text-xl font-extrabold tracking-tight text-strong"><CountText text={x.v} /></p>
-                </div>
-              ))}
-            </div>
+            <div className="meter" role="img" aria-label={`Collection rate ${rate === null ? "not available" : rate + "%"}`}><span style={{ width: `${Math.min(100, rate ?? 0)}%` }} /></div>
           </div>
         </div>
+        {[
+          { k: "Expected billing", v: formatINR(expected) },
+          { k: "Payments", v: String(inRange.length) },
+          { k: "Clients paid", v: String(byClient.size) },
+        ].map((x) => (
+          <div key={x.k} className="flex items-baseline justify-between gap-3 px-6 py-4">
+            <p className="text-xs font-semibold text-muted">{x.k}</p>
+            <p className="figure text-2xl leading-none"><CountText text={x.v} /></p>
+          </div>
+        ))}
       </section>
 
-      <div className="mb-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <section className="card" aria-labelledby="ov">
-          <h2 id="ov" className="mb-3 text-base font-bold tracking-tight text-strong">Expected vs received, last 12 months</h2>
+      <div className="mb-8 grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+        <section className="card min-w-0 p-6" aria-labelledby="ov">
+          <h2 id="ov" className="display mb-3 text-lg">Expected vs received, last 12 months</h2>
           <GroupedBars title="Expected and received per month" data={overview.map((o) => ({ label: o.m.slice(5), expected: o.expected, received: o.received }))} />
         </section>
-        <section className="card" aria-labelledby="mm">
-          <h2 id="mm" className="mb-4 text-base font-bold tracking-tight text-strong">By payment method</h2>
+        <section className="card min-w-0 p-6" aria-labelledby="mm">
+          <h2 id="mm" className="display mb-4 text-lg">By payment method</h2>
           {slices.length === 0 ? <Empty title="No payments in this period" /> : <Donut title="Received by payment method" data={slices} />}
         </section>
       </div>
 
-      <h2 className="mb-3 text-base font-bold tracking-tight text-strong">Month by month</h2>
+      <h2 className="display mb-3 text-lg">Month by month</h2>
       <ul className="space-y-3 md:hidden">
         {[...overview].reverse().map((r) => {
           const mr = monthRange(r.m);
@@ -168,15 +154,15 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           return (
             <li key={r.m} className="card p-4">
               <div className="flex items-center justify-between">
-                <p className="font-bold text-strong">{formatMonth(r.m)}</p>
-                <Link href={`/reports?from=${mr.from}&to=${mr.to}`} className="rounded-lg px-2 py-1 text-xs font-semibold text-accent-400 hover:bg-accent-500/15">Details</Link>
+                <p className="display">{formatMonth(r.m)}</p>
+                <Link href={`/reports?from=${mr.from}&to=${mr.to}`} className="inline-flex min-h-11 items-center rounded-lg px-3 text-xs font-semibold text-accent-400 hover:bg-ink-700">Details</Link>
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
-                <div><p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Expected</p><p className="font-semibold text-strong">{formatINR(r.expected)}</p></div>
-                <div><p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Received</p><p className="font-extrabold text-ok">{formatINR(r.received)}</p></div>
-                <div><p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Payments</p><p className="font-semibold text-strong">{r.count}</p></div>
+                <div><p className="text-xs text-muted">Expected</p><p className="font-semibold text-strong">{formatINR(r.expected)}</p></div>
+                <div><p className="text-xs text-muted">Received</p><p className="font-bold text-strong">{formatINR(r.received)}</p></div>
+                <div><p className="text-xs text-muted">Payments</p><p className="font-semibold text-strong">{r.count}</p></div>
               </div>
-              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-ink-700"><div className="h-full rounded-full bg-[image:var(--brand-grad)]" style={{ width: `${pct}%` }} /></div>
+              <div className="meter mt-3"><span style={{ width: `${pct}%` }} /></div>
             </li>
           );
         })}
@@ -194,10 +180,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               <tr key={r.m}>
                 <td className="td font-medium text-strong">{formatMonth(r.m)}</td>
                 <td className="td">{formatINR(r.expected)}</td>
-                <td className="td"><span className="inline-flex items-center gap-3"><span className="w-24 font-bold text-ok">{formatINR(r.received)}</span>
-                  <span className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-ink-700 sm:block"><span className="block h-full rounded-full bg-[image:var(--brand-grad)]" style={{ width: `${r.expected > 0 ? Math.min(100, Math.round((r.received / r.expected) * 100)) : 0}%` }} /></span></span></td>
+                <td className="td"><span className="inline-flex items-center gap-3"><span className="w-24 font-bold text-strong">{formatINR(r.received)}</span>
+                  <span className="meter hidden w-24 sm:block"><span style={{ width: `${r.expected > 0 ? Math.min(100, Math.round((r.received / r.expected) * 100)) : 0}%` }} /></span></span></td>
                 <td className="td">{r.count}</td>
-                <td className="td print:hidden"><Link href={`/reports?from=${mr.from}&to=${mr.to}`} className="rounded-lg px-2 py-1 text-xs font-semibold text-accent-400 transition hover:bg-accent-500/15">Details</Link></td>
+                <td className="td print:hidden"><Link href={`/reports?from=${mr.from}&to=${mr.to}`} className="rounded-lg px-2 py-1 text-xs font-semibold text-accent-400 transition hover:bg-ink-700">Details</Link></td>
               </tr>
             );
           })}
@@ -205,9 +191,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       </TableWrap>
       </div>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-2">
+      <div className="mt-8 grid gap-4 xl:grid-cols-[1fr_1.5fr]">
         <section className="min-w-0">
-          <h2 className="mb-3 text-base font-bold tracking-tight text-strong">By client</h2>
+          <h2 className="display mb-3 text-lg">By client</h2>
           <div className="card">
             {byClient.size === 0 ? <Empty title="No payments in this period" /> : (
               <ul className="divide-y divide-line-soft">
@@ -215,12 +201,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                   <li key={id} className="py-3 text-sm">
                     <div className="flex items-center justify-between gap-3">
                       <span className="flex min-w-0 items-center gap-3">
-                        <span className={`grid size-7 shrink-0 place-items-center rounded-lg text-xs font-extrabold ${i === 0 ? "bg-[image:var(--btn-grad)] text-white" : "bg-ink-700 text-muted ring-1 ring-line"}`}>{i + 1}</span>
+                        <span className={`figure w-6 shrink-0 text-center text-base ${i === 0 ? "!text-accent-400" : "!text-muted"}`}>{i + 1}</span>
                         <Link href={`/clients/${id}`} className="truncate font-semibold text-strong hover:text-accent-400">{c.name}</Link>
                       </span>
-                      <span className="shrink-0 text-xs text-muted">{c.count} payment(s) · <span className="text-sm font-extrabold text-ok">{formatINR(c.total)}</span></span>
+                      <span className="shrink-0 text-xs text-muted">{c.count} payment(s) · <span className="text-sm font-bold text-strong">{formatINR(c.total)}</span></span>
                     </div>
-                    <div className="mt-2 h-1 overflow-hidden rounded-full bg-ink-700"><div className="h-full rounded-full bg-[image:var(--brand-grad)]" style={{ width: `${Math.round((c.total / arr[0][1].total) * 100)}%` }} /></div>
+                    <div className="meter mt-2"><span style={{ width: `${Math.round((c.total / arr[0][1].total) * 100)}%` }} /></div>
                   </li>
                 ))}
               </ul>
@@ -228,7 +214,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </div>
         </section>
         <section className="min-w-0">
-          <h2 className="mb-3 text-base font-bold tracking-tight text-strong">All payments</h2>
+          <h2 className="display mb-3 text-lg">All payments</h2>
           {inRange.length === 0 ? (
             <div className="card"><Empty title="No payments in this period" /></div>
           ) : (

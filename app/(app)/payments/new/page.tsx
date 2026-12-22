@@ -6,8 +6,7 @@ import { canViewClient } from "@/lib/permissions";
 import { ClientAmountFields, MethodFields } from "@/components/PaymentFields";
 import { formatDate, formatINR, isoToIstInput } from "@/lib/utils";
 import { ActionForm } from "@/components/ActionForm";
-import { Banknote, CreditCard } from "lucide-react";
-import { Empty, Field, PageHeader, SectionTitle } from "@/components/ui";
+import { Empty, Field, PageHeader } from "@/components/ui";
 import { createPaymentAction } from "../actions";
 
 export const metadata = { title: "Add payment" };
@@ -29,19 +28,23 @@ export default async function NewPaymentPage({ searchParams }: { searchParams: P
       <PageHeader title="Add payment" subtitle="Record money received from a client" />
       <div className="max-w-4xl">
         {asked && (
-          <p role="status" className="mb-6 rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-strong">
+          <p role="status" className="mb-6 rounded-xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-strong">
             {asked.name} has nothing to pay right now, so no client is selected below.
           </p>
         )}
         {options.length === 0 ? (
           <div className="card"><Empty title="No clients with pending payments" hint="Add a client, or all payments are already complete." /></div>
         ) : (
-          <ActionForm action={createPaymentAction} submitLabel="Save payment" className="space-y-6">
+          <ActionForm action={createPaymentAction} submitLabel="Save payment" className="space-y-4 [&_button]:max-sm:min-h-11">
             {/* One-time token: a double click or refresh cannot create a second payment. */}
             <input type="hidden" name="token" value={randomUUID()} />
-            <section className="card p-6 sm:p-7" aria-labelledby="pay-who">
-            <SectionTitle id="pay-who" icon={Banknote} title="Amount and client" hint="Who paid and how much was received." />
-            <div className="grid gap-4 sm:grid-cols-2">
+            <section className="card grid gap-5 p-5 sm:p-7 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-8" aria-labelledby="pay-who">
+            <div>
+              <p className="eyebrow">Step 1 of 2</p>
+              <h2 id="pay-who" className="display mt-2 text-lg leading-6">Amount and client</h2>
+              <p className="mt-1 text-sm text-muted">Who paid and how much was received.</p>
+            </div>
+            <div className="grid min-w-0 content-start gap-4 sm:grid-cols-2">
               <ClientAmountFields
                 selected={selected ?? ""}
                 options={options.map(({ c, s }) => ({
@@ -55,8 +58,13 @@ export default async function NewPaymentPage({ searchParams }: { searchParams: P
             </div>
             </section>
 
-            <section className="card p-6 sm:p-7" aria-labelledby="pay-how">
-            <SectionTitle id="pay-how" icon={CreditCard} title="Payment details" hint="Method, time and the proof of payment." />
+            <section className="card grid gap-5 p-5 sm:p-7 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-8" aria-labelledby="pay-how">
+            <div>
+              <p className="eyebrow">Step 2 of 2</p>
+              <h2 id="pay-how" className="display mt-2 text-lg leading-6">Payment details</h2>
+              <p className="mt-1 text-sm text-muted">Method, time and the proof of payment.</p>
+            </div>
+            <div className="min-w-0">
             <div className="grid gap-4 sm:grid-cols-2">
               <MethodFields />
               <Field label="Payment date & time *" htmlFor="paidAt" hint="India time (IST)">
@@ -71,6 +79,7 @@ export default async function NewPaymentPage({ searchParams }: { searchParams: P
               <Field label="Notes" htmlFor="notes">
                 <textarea id="notes" name="notes" rows={2} maxLength={500} className="input" />
               </Field>
+            </div>
             </div>
             </section>
           </ActionForm>

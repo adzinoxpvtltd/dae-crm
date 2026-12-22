@@ -1,0 +1,57 @@
+const LABELS: Record<string, string> = {
+  "payment.create": "Payment created",
+  "payment.edit": "Payment edited",
+  "payment.void": "Payment voided",
+  "payment.unvoid": "Payment restored",
+  "client.create": "Client added",
+  "client.update": "Client updated",
+  "client.archive": "Client archived",
+  "client.restore": "Client restored",
+  "client.delete": "Client deleted",
+  "client.import": "Clients imported",
+  "client.rate_change": "Monthly rate changed",
+  "client.pause": "Client paused",
+  "client.resume": "Client resumed",
+  "client.close": "Client closed",
+  "client.reopen": "Client reopened",
+  "client.activate": "Lead activated",
+  "note.add": "Note added",
+  "note.edit": "Note edited",
+  "note.done": "Follow-up marked done",
+  "note.delete": "Note deleted",
+  "link.add": "Link added",
+  "link.edit": "Link edited",
+  "link.remove": "Link removed",
+  "link.delete": "Link deleted",
+  "reminder.request": "Reminder requested",
+  "reminder.approved": "Reminder approved",
+  "reminder.rejected": "Reminder rejected",
+  "reminder.edit": "Reminder edited",
+  "reminder.sent": "Reminder marked sent",
+  "reminder.cancel": "Reminder cancelled",
+  "user.create": "Account created",
+  "user.update": "Account updated",
+  "user.password_change": "Password changed",
+  "user.password_reset": "Password reset by manager",
+  "user.reset_link_created": "Reset link created",
+  "password.reset_requested": "Password reset requested",
+  "password.reset_via_link": "Password reset with link",
+  "settings.update": "Settings updated",
+  "settings.reset_terms": "Terms reset to default",
+  "backup.download": "Backup downloaded",
+  "export.clients": "Clients exported",
+  "export.payments": "Payments exported",
+  "invoice.download": "Invoice downloaded",
+  login: "Signed in",
+  logout: "Signed out",
+  "login.failed": "Sign-in failed",
+  "login.locked": "Sign-in locked",
+};
+
+/** Readable name for a logged action. Unknown actions are spelled out from their code. */
+export function actionLabel(action: string): string {
+  const known = LABELS[action];
+  if (known) return known;
+  const text = action.replace(/[._]/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}

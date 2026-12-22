@@ -2,7 +2,7 @@
    It never caches pages, API responses or any client data. */
 const OFFLINE_URL = "/offline.html";
 
-const CACHE = "dae-offline-v2";
+const CACHE = "dae-offline-v3";
 const LOGO_URL = "/brand/dae-mark.png";
 
 self.addEventListener("install", (event) => {

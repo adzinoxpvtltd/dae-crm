@@ -10,7 +10,7 @@ export function LogoMark({ size = 36 }: { size?: number }) {
       alt="Digital Ads Expert"
       width={Math.round(size * (578 / 186))}
       height={size}
-      style={{ height: size, width: "auto", filter: "drop-shadow(0 6px 18px rgb(76 99 255 / 0.45))" }}
+      style={{ height: size, width: "auto" }}
       className="shrink-0"
     />
   );

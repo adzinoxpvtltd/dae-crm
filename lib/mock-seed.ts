@@ -18,7 +18,11 @@ type Row = Record<string, string>;
 
 export const PREVIEW_PASSWORD = process.env.MOCK_PASSWORD || "Preview#2026";
 
-const DIR = path.join(process.cwd(), "local-data");
+// MOCK_DATA_DIR wins; otherwise your own backup in /local-data; otherwise the made-up records shipped with the tests.
+const OWN = path.join(process.cwd(), "local-data");
+const DIR = process.env.MOCK_DATA_DIR
+  ? path.resolve(process.env.MOCK_DATA_DIR)
+  : fs.existsSync(path.join(OWN, "Users.csv")) ? OWN : path.join(process.cwd(), "tests", "fixtures", "demo-data");
 
 function readTab(tab: TabName): Row[] {
   const file = path.join(DIR, `${tab}.csv`);

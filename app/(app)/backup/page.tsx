@@ -1,4 +1,4 @@
-import { Clock, DatabaseBackup, Download, FileArchive, History, ShieldCheck } from "lucide-react";
+import { Download, History, ShieldCheck } from "lucide-react";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { PageHeader, SectionTitle } from "@/components/ui";
@@ -10,49 +10,59 @@ export default async function BackupPage() {
   if (user.role !== "owner") redirect("/dashboard");
   return (
     <>
-      <PageHeader title="Backup" subtitle="Keep a copy of all your data outside Google Sheets" />
-      <section className="card relative mb-6 overflow-hidden p-6 sm:p-8">
-        <div aria-hidden className="sheen" />
-        <div aria-hidden className="float-slow pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-accent-500/25 blur-[90px]" />
-        <div aria-hidden className="float-slow pointer-events-none absolute -bottom-24 left-1/3 size-64 rounded-full bg-violet/20 blur-[90px]" style={{ animationDelay: "-5s" }} />
-        <div className="relative flex flex-wrap items-center justify-between gap-6">
-          <div className="flex max-w-2xl items-start gap-5">
-            <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[image:var(--brand-grad)] text-white shadow-[0_14px_34px_-10px_rgb(76_99_255/0.9)]"><DatabaseBackup className="size-7" aria-hidden /></span>
-            <div>
-              <p className="eyebrow">Recommended weekly</p>
-              <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-strong">Download a backup</h2>
-              <p className="mt-2 text-sm leading-relaxed text-muted">
-                A ZIP file with one CSV for every sheet: users, clients, payments, reminders, notes and the activity log. Open the CSVs in Excel.
-                Password hashes are not included.
-              </p>
-            </div>
+      <PageHeader title="Backup" subtitle="Data protection: keep your own copy of your records" />
+      <section className="card mb-4 p-6 sm:p-8" aria-labelledby="dl">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div className="max-w-xl min-w-0">
+            <p className="eyebrow">Manual download only</p>
+            <h2 id="dl" className="display mt-3 text-2xl">Download a backup</h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              The CRM does not create backups on a schedule. A backup exists only when you download it here. A weekly habit is a sensible minimum.
+            </p>
           </div>
-          <a href="/api/backup" className="btn-primary min-h-12 px-6 text-base"><Download className="size-5" aria-hidden /> Download backup (.zip)</a>
+          <a href="/api/backup" className="btn-primary min-h-12 px-6"><Download className="size-5" aria-hidden /> Download backup (.zip)</a>
         </div>
-        <ul className="relative mt-8 grid gap-3 sm:grid-cols-3">
-          {[
-            [FileArchive, "One CSV per sheet", "Easy to open in Excel or Google Sheets"],
-            [ShieldCheck, "Passwords excluded", "Hashes never leave the system"],
-            [Clock, "Keep it weekly", "Save it in Google Drive or on your computer"],
-          ].map(([Icon, t, d]) => {
-            const I = Icon as typeof Clock;
-            return (
-              <li key={t as string} className="flex items-start gap-3 rounded-2xl border border-line-soft bg-ink-900/40 px-4 py-3.5 backdrop-blur">
-                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-500/15 text-accent-400 ring-1 ring-accent-500/25"><I className="size-[18px]" aria-hidden /></span>
-                <div><p className="text-sm font-bold text-strong">{t as string}</p><p className="text-xs text-muted">{d as string}</p></div>
-              </li>
-            );
-          })}
-        </ul>
       </section>
 
-      <section className="card max-w-3xl p-6 sm:p-7">
-        <SectionTitle icon={History} title="Automatic history from Google" hint="A second safety net that is already on." />
-        <p className="text-sm leading-relaxed text-muted">
-          Google Sheets already keeps every change. In your spreadsheet open <b className="text-strong">File, Version history, See version history</b>
-          to go back to an older version, and use <b className="text-strong">File, Make a copy</b> for a full copy in your own Drive.
-        </p>
-      </section>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <section className="card min-w-0 p-6" aria-labelledby="inside">
+          <h2 id="inside" className="display mb-3 text-lg">What the ZIP contains</h2>
+          <ul className="divide-y divide-line-soft text-sm">
+            {[
+              ["Users.csv", "Accounts, without password hashes"],
+              ["Clients.csv", "Client records and billing terms"],
+              ["Payments.csv", "Payments, including voided ones"],
+              ["Reminders.csv", "Reminder requests and their status"],
+              ["Notes.csv", "Client notes, links and follow-ups"],
+              ["AuditLog.csv", "Activity log"],
+              ["Settings.csv", "Business details and invoice terms"],
+              ["README.txt", "Date of the backup"],
+            ].map(([file, what]) => (
+              <li key={file} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2.5">
+                <span className="font-semibold text-strong">{file}</span>
+                <span className="text-muted">{what}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <div className="grid min-w-0 gap-4">
+          <section className="card p-6">
+            <SectionTitle icon={ShieldCheck} title="Handle with care" />
+            <p className="text-sm leading-relaxed text-muted">
+              Password hashes are excluded. The files still hold client and payment details and are not encrypted, so store them somewhere private.
+              The CRM has no one-click restore from this ZIP.
+            </p>
+          </section>
+          <section className="card p-6">
+            <SectionTitle icon={History} title="Version history in Google Sheets" hint="Kept by Google, not by this CRM." />
+            <p className="text-sm leading-relaxed text-muted">
+              In your spreadsheet open <b className="text-strong">File, Version history, See version history</b> to go back to an older version,
+              or use <b className="text-strong">File, Make a copy</b> for a copy in your own Drive.
+            </p>
+          </section>
+        </div>
+      </div>
     </>
   );
 }

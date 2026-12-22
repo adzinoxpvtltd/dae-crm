@@ -59,13 +59,13 @@ export function NotificationBell() {
       >
         <Bell className={`size-[18px] ${feed?.count ? "[animation:bell-ring_3s_ease-in-out_2s_1]" : ""}`} aria-hidden />
         {!!feed?.count && (
-          <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-[image:var(--btn-grad)] px-1 text-[10px] font-extrabold leading-5 text-white shadow-[0_4px_12px_-2px_rgb(76_99_255/0.9)]">
+          <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-[image:var(--btn-grad)] px-1 text-[10px] font-extrabold leading-5 text-on-accent">
             {feed.count > 99 ? "99+" : feed.count}
           </span>
         )}
       </button>
       {open && (
-        <div ref={panel} id={panelId} tabIndex={-1} role="dialog" aria-label="Notifications" onBlur={(e) => { if (!box.current?.contains(e.relatedTarget as Node)) setOpen(false); }} className="pop-enter absolute right-0 top-12 z-40 w-[min(92vw,360px)] origin-top-right overflow-hidden rounded-2xl border border-line-soft bg-[var(--glass-strong)] shadow-[0_30px_70px_-20px_rgb(0_0_0/0.8)] backdrop-blur-2xl">
+        <div ref={panel} id={panelId} tabIndex={-1} role="dialog" aria-label="Notifications" onBlur={(e) => { if (!box.current?.contains(e.relatedTarget as Node)) setOpen(false); }} className="pop-enter absolute right-0 top-12 z-40 w-[min(92vw,360px)] origin-top-right overflow-hidden rounded-2xl border border-line-soft bg-ink-850 shadow-[var(--shadow-pop)]">
           <div className="flex items-center justify-between border-b border-line-soft px-4 py-3">
             <p className="text-sm font-bold text-strong">Needs your attention</p>
             <span role="status" className="text-xs text-muted">{feed ? `${feed.count} item${feed.count === 1 ? "" : "s"}` : "Loading"}</span>
@@ -82,7 +82,7 @@ export function NotificationBell() {
             <ul className="max-h-80 divide-y divide-line-soft overflow-y-auto">
               {feed.items.map((it, i) => (
                 <li key={i} style={{ animation: `fade-up 0.35s ${i * 40}ms both` }}>
-                  <Link href={it.href} onClick={() => setOpen(false)} className="flex items-start gap-3 px-4 py-3 text-sm transition hover:bg-accent-500/10">
+                  <Link href={it.href} onClick={() => setOpen(false)} className="flex items-start gap-3 px-4 py-3 text-sm transition hover:bg-ink-700">
                     <span className={`mt-1.5 size-2 shrink-0 rounded-full ${DOT[it.tone]}`} />
                     <span className="text-body">{it.text}</span>
                   </Link>

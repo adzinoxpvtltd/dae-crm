@@ -1,0 +1,5 @@
+id,clientId,clientName,mobile,dueDate,message,status,requestedBy,approvedBy,approvedAt,sentBy,sentAt,createdAt
+REM-DEMO0001,CLT-DEMO0002,Priya Nair,9000000001,2026-12-10,"Hello Priya Nair,
+This is a demo reminder.",Pending,USR-DEMO0003,,,,,2026-12-20T08:00:00.000Z
+REM-DEMO0002,CLT-DEMO0008,Divya Menon,9000000007,2026-10-12,"Hello Divya Menon,
+This is a demo reminder.",Approved,USR-DEMO0001,USR-DEMO0001,2026-12-19T08:00:00.000Z,,,2026-12-19T08:00:00.000Z

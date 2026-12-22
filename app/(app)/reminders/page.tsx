@@ -1,17 +1,20 @@
 import Link from "next/link";
-import { BellRing, CheckCheck, Clock3, Send } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { listClients, listReminders, listUsers } from "@/lib/db";
 import { canApproveReminder, canViewClient, isManager } from "@/lib/permissions";
-import { formatDate, formatDateTime } from "@/lib/utils";
+import { formatDate, formatDateTime, todayIST } from "@/lib/utils";
 import { ConfirmForm } from "@/components/ConfirmForm";
-import { Badge, Empty, ErrorBanner, PageHeader, Pagination, TableWrap, paginate } from "@/components/ui";
+import { Badge, DueBadge, Empty, ErrorBanner, PageHeader, Pagination, paginate } from "@/components/ui";
 import { cancelReminderAction } from "./actions";
 
 export const metadata = { title: "Reminders" };
 
 type Search = { status?: string; page?: string; error?: string };
 const STATUSES = ["Pending", "Approved", "Sent", "Rejected", "Cancelled"];
+const HINTS: Record<string, string> = {
+  Pending: "Waiting approval", Approved: "Ready to send", Sent: "Marked as sent", Rejected: "Not approved", Cancelled: "Withdrawn",
+};
+const isOpen = (status: string) => status === "Pending" || status === "Approved";
 
 export default async function RemindersPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
@@ -20,30 +23,53 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
   const visible = new Set(clients.filter((c) => canViewClient(user, c)).map((c) => c.id));
   const nameOf = new Map(users.map((u) => [u.id, u.name]));
 
-  const rows = reminders
-    .filter((r) => visible.has(r.clientId))
-    .filter((r) => !sp.status || r.status === sp.status)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const today = todayIST();
   const mine = reminders.filter((r) => visible.has(r.clientId));
   const count = (st: string) => mine.filter((r) => r.status === st).length;
+  // Open follow-ups first, earliest due date (most overdue) at the top; history after, newest first.
+  const rows = mine
+    .filter((r) => !sp.status || r.status === sp.status)
+    .sort((a, b) => {
+      const open = Number(isOpen(b.status)) - Number(isOpen(a.status));
+      if (open) return open;
+      const due = isOpen(a.status) ? (a.dueDate || "9999").localeCompare(b.dueDate || "9999") : 0;
+      return due || b.createdAt.localeCompare(a.createdAt);
+    });
   const p = paginate(rows, Number(sp.page) || 1);
+  const openRows = p.rows.filter((r) => isOpen(r.status));
+  const historyRows = p.rows.filter((r) => !isOpen(r.status));
 
   const rowActions = (r: (typeof rows)[number]) => (
     <div className="flex flex-wrap items-center gap-2">
                     {r.status === "Pending" && isManager(user) && canApproveReminder(user, r.requestedBy) && (
-                      <Link href={`/reminders/${r.id}`} className="btn-primary min-h-8 px-3 py-1">Review</Link>
+                      <Link href={`/reminders/${r.id}`} className="btn-primary min-h-11 px-3 py-1 md:min-h-9">Review</Link>
                     )}
                     {r.status === "Pending" && isManager(user) && !canApproveReminder(user, r.requestedBy) && (
                       <span className="text-xs text-muted">Waiting for another approver</span>
                     )}
                     {r.status === "Approved" && (
-                      <Link href={`/reminders/${r.id}`} className="btn-primary min-h-8 px-3 py-1">Open WhatsApp</Link>
+                      <Link href={`/reminders/${r.id}`} className="btn-primary min-h-11 px-3 py-1 md:min-h-9">Open WhatsApp</Link>
                     )}
                     {(r.status === "Pending" || r.status === "Approved") && (isManager(user) || r.requestedBy === user.id) && (
-                      <ConfirmForm action={cancelReminderAction} confirmMessage="Cancel this reminder?" label="Cancel reminder" cancelLabel="Keep it" className="rounded-lg px-2 py-1 text-xs font-semibold text-bad transition hover:bg-bad/15">
+                      <ConfirmForm action={cancelReminderAction} confirmMessage="Cancel this reminder?" label="Cancel reminder" cancelLabel="Keep it" className="min-h-11 rounded-lg px-3 py-1 text-xs font-semibold text-bad transition hover:bg-bad/10 md:min-h-9">
                         <input type="hidden" name="id" value={r.id} />
                       </ConfirmForm>
                     )}
+    </div>
+  );
+
+  const client = (r: (typeof rows)[number]) => (
+    <div className="min-w-0">
+      <Link href={`/clients/${r.clientId}`} className="block truncate font-semibold text-strong hover:text-accent-400">{r.clientName}</Link>
+      <p className="truncate text-xs text-muted">{r.mobile}</p>
+    </div>
+  );
+
+  const trail = (r: (typeof rows)[number]) => (
+    <div className="min-w-0 text-xs text-muted">
+      <p>Requested by {nameOf.get(r.requestedBy) ?? "-"} · {formatDateTime(r.createdAt)}</p>
+      {r.approvedBy && <p>{r.status === "Rejected" ? "Rejected" : "Approved"} by {nameOf.get(r.approvedBy) ?? "-"} · {formatDateTime(r.approvedAt)}</p>}
+      {r.sentAt && <p>Sent by {nameOf.get(r.sentBy) ?? "-"} · {formatDateTime(r.sentAt)}</p>}
     </div>
   );
 
@@ -55,86 +81,68 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
       />
       <ErrorBanner message={sp.error} />
 
-      <div className="stagger mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {[
-          { k: "Waiting approval", st: "Pending", icon: Clock3, tone: "warn" },
-          { k: "Ready to send", st: "Approved", icon: BellRing, tone: "accent" },
-          { k: "Sent", st: "Sent", icon: Send, tone: "info" },
-          { k: "Rejected / cancelled", st: "", icon: CheckCheck, tone: "muted" },
-        ].map(({ k, st, icon: Icon, tone }) => {
-          const n = st ? count(st) : count("Rejected") + count("Cancelled");
-          const tint = { warn: "bg-warn/15 text-warn ring-warn/30", accent: "bg-[image:var(--btn-grad)] text-white ring-transparent shadow-[0_8px_20px_-8px_rgb(76_99_255/0.9)]", info: "bg-info/15 text-info ring-info/30", muted: "bg-ink-700 text-muted ring-line" }[tone];
+      <nav aria-label="Filter by status" className="stat-strip mb-6 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+        {["", ...STATUSES].map((st) => {
+          const current = (sp.status ?? "") === st;
           return (
-            <div key={k} className="card card-hover overflow-hidden">
-              <div aria-hidden className="pointer-events-none absolute -right-8 -top-10 size-28 rounded-full bg-accent-500/10 blur-2xl" />
-              <div className="relative flex items-start justify-between gap-2">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{k}</p>
-                <span className={`grid size-9 shrink-0 place-items-center rounded-xl ring-1 ${tint}`}><Icon className="size-[18px]" aria-hidden /></span>
-              </div>
-              <p className="relative mt-4 text-3xl font-extrabold leading-none tracking-tight text-strong">{n}</p>
-            </div>
+            <Link
+              key={st || "All"}
+              href={st ? `/reminders?status=${st}` : "/reminders"}
+              aria-current={current ? "page" : undefined}
+              className={`group min-w-0 border-b-2 p-4 transition-colors hover:!bg-ink-850 ${current ? "border-accent-400 !bg-ink-850" : "border-transparent"}`}
+            >
+              <span className={`block text-xs font-semibold group-hover:text-accent-400 ${current ? "text-accent-400" : "text-muted"}`}>{st || "All"}</span>
+              <span className="figure mt-2 block text-3xl leading-none">{st ? count(st) : mine.length}</span>
+              <span className="mt-2 block text-xs text-muted">{st ? HINTS[st] : "Every reminder"}</span>
+            </Link>
           );
         })}
-      </div>
-
-      <nav aria-label="Filter by status" className="mb-5 flex w-fit max-w-full flex-wrap gap-1 rounded-2xl border border-line-soft bg-ink-800/60 p-1 backdrop-blur">
-        {[["", "All"], ...STATUSES.map((s) => [s, s])].map(([value, label]) => (
-          <Link
-            key={label}
-            href={value ? `/reminders?status=${value}` : "/reminders"}
-            aria-current={(sp.status ?? "") === value ? "page" : undefined}
-            className={`btn min-h-9 rounded-xl px-4 ${(sp.status ?? "") === value ? "bg-[image:var(--btn-grad)] text-white shadow-[0_6px_18px_-6px_rgb(76_99_255/0.9)]" : "text-muted hover:text-strong"}`}
-          >
-            {label}
-          </Link>
-        ))}
       </nav>
 
       {p.rows.length === 0 ? (
         <div className="card"><Empty title="No reminders" hint="Open a client with a pending balance and request a reminder." /></div>
       ) : (
-        <>
-          <ul className="space-y-3 md:hidden">
-            {p.rows.map((r) => (
-              <li key={r.id} className="card card-hover p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <Link href={`/clients/${r.clientId}`} className="inline-flex min-w-0 items-center gap-3">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-500/15 text-sm font-extrabold text-accent-400 ring-1 ring-accent-500/25">{r.clientName.slice(0, 1).toUpperCase()}</span>
-                    <span className="min-w-0"><span className="block truncate font-semibold text-strong">{r.clientName}</span><span className="block text-xs text-muted">{r.mobile} · due {formatDate(r.dueDate)}</span></span>
-                  </Link>
-                  <Badge value={r.status} />
-                </div>
-                <p className="mt-3 text-xs text-muted">Requested by {nameOf.get(r.requestedBy) ?? "-"} · {formatDateTime(r.createdAt)}</p>
-                <div className="mt-3 border-t border-line-soft pt-3">{rowActions(r)}</div>
-              </li>
-            ))}
-          </ul>
-          <div className="hidden md:block">
-        <TableWrap>
-          <thead><tr>
-            <th className="th">Client</th><th className="th">Mobile</th><th className="th">Due</th>
-            <th className="th">Requested by</th><th className="th">Approved by</th><th className="th">Sent</th>
-            <th className="th">Status</th><th className="th">Actions</th>
-          </tr></thead>
-          <tbody className="divide-y divide-line-soft">
-            {p.rows.map((r) => (
-              <tr key={r.id} className="align-top">
-                <td className="td"><Link href={`/clients/${r.clientId}`} className="inline-flex items-center gap-2.5 font-semibold text-strong hover:text-accent-400"><span className="grid size-8 place-items-center rounded-lg bg-accent-500/15 text-xs font-extrabold text-accent-400 ring-1 ring-accent-500/25">{r.clientName.slice(0, 1).toUpperCase()}</span>{r.clientName}</Link></td>
-                <td className="td">{r.mobile}</td>
-                <td className="td">{formatDate(r.dueDate)}</td>
-                <td className="td">{nameOf.get(r.requestedBy) ?? "-"}<div className="text-xs text-muted">{formatDateTime(r.createdAt)}</div></td>
-                <td className="td">{r.approvedBy ? <>{nameOf.get(r.approvedBy) ?? "-"}<div className="text-xs text-muted">{formatDateTime(r.approvedAt)}</div></> : "-"}</td>
-                <td className="td">{r.sentAt ? <>{nameOf.get(r.sentBy) ?? "-"}<div className="text-xs text-muted">{formatDateTime(r.sentAt)}</div></> : "-"}</td>
-                <td className="td"><Badge value={r.status} /></td>
-                <td className="td">
-                  {rowActions(r)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </TableWrap>
-          </div>
-        </>
+        <div className="space-y-8">
+          {openRows.length > 0 && (
+            <section aria-labelledby="open-h">
+              <h2 id="open-h" className="display mb-3 text-lg">Open follow-ups</h2>
+              <ul className="card divide-y divide-line-soft p-0">
+                {openRows.map((r) => (
+                  <li key={r.id} className="flex gap-4 p-4 sm:p-5">
+                    <span aria-hidden className={`w-0.5 shrink-0 self-stretch rounded-full ${r.dueDate && r.dueDate < today ? "bg-bad" : r.dueDate === today ? "bg-warn" : "bg-accent-400"}`} />
+                    <div className="grid min-w-0 flex-1 gap-3 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1.4fr)_auto] xl:items-center">
+                      {client(r)}
+                      <div>
+                        <p className="text-sm text-strong">Due {formatDate(r.dueDate)}</p>
+                        <DueBadge date={r.dueDate} />
+                      </div>
+                      {trail(r)}
+                      <div className="flex flex-wrap items-center gap-3 xl:justify-end">
+                        <Badge value={r.status} />
+                        {rowActions(r)}
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {historyRows.length > 0 && (
+            <section aria-labelledby="hist-h">
+              <h2 id="hist-h" className="eyebrow mb-3">History</h2>
+              <ul className="divide-y divide-line-soft border-y border-line-soft">
+                {historyRows.map((r) => (
+                  <li key={r.id} className="grid min-w-0 gap-2 px-1 py-3 text-sm md:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1.6fr)_auto] md:items-center md:gap-4">
+                    {client(r)}
+                    <p className="text-xs text-muted">Due {formatDate(r.dueDate)}</p>
+                    {trail(r)}
+                    <div className="md:justify-self-end"><Badge value={r.status} /></div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
       )}
       <Pagination current={p.current} pages={p.pages} total={p.total} basePath="/reminders" params={{ status: sp.status }} />
     </>

@@ -1,25 +1,23 @@
 import Link from "next/link";
-import {
-  AlertTriangle, CalendarClock, Hourglass, IndianRupee, Plus, UserCheck, UserCog, Users, Wallet,
-} from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Plus } from "lucide-react";
 import { requireUser } from "@/lib/auth";
-import { listClients, listNotes, listPayments, listReminders, listUsers } from "@/lib/db";
+import { listAudit, listClients, listNotes, listPayments, listReminders, listUsers } from "@/lib/db";
 import { groupPaymentsByClient, isLive, summarizeClient } from "@/lib/finance";
 import { canViewClient, isManager } from "@/lib/permissions";
 import {
-  formatDate, formatDateTime, formatINR, lastMonths, monthIST, round2, todayIST,
+  daysUntil, formatDate, formatDateTime, formatINR, formatMonth, lastMonths, monthIST, round2, todayIST,
 } from "@/lib/utils";
 import { AreaChart, Donut } from "@/components/Charts";
-import { Badge, DueBadge, Empty, PageHeader, StatCard, Ticker } from "@/components/ui";
+import { DueBadge, Empty, PageHeader } from "@/components/ui";
 import { CountText, Reveal } from "@/components/Motion";
 
 export const metadata = { title: "Dashboard" };
 
 const METHOD_COLORS: Record<string, string> = {
   UPI: "var(--accent-400)",
-  "Bank Transfer": "var(--ok)",
-  Cash: "var(--info)",
-  Other: "var(--muted)",
+  "Bank Transfer": "var(--chart-3)",
+  Cash: "var(--chart-4)",
+  Other: "var(--chart-2)",
 };
 
 function greeting(): string {
@@ -30,8 +28,8 @@ function greeting(): string {
 export default async function DashboardPage() {
   const user = await requireUser();
   const manager = isManager(user);
-  const [allClients, allPayments, reminders, users, allNotes] = await Promise.all([
-    listClients(), listPayments(), listReminders(), listUsers(), listNotes(),
+  const [allClients, allPayments, reminders, users, allNotes, log] = await Promise.all([
+    listClients(), listPayments(), listReminders(), listUsers(), listNotes(), listAudit(),
   ]);
 
   const clients = allClients.filter((c) => canViewClient(user, c));
@@ -49,10 +47,6 @@ export default async function DashboardPage() {
   const overdue = sums.filter((x) => x.s.state === "Overdue");
   const dueToday = sums.filter((x) => x.s.outstanding > 0 && x.s.nextDue === today);
   const in7 = new Date(Date.now() + 7 * 86400_000 + 5.5 * 3600_000).toISOString().slice(0, 10);
-  const upcoming = sums
-    .filter((x) => x.s.nextAmount > 0 && x.s.nextDue && x.s.nextDue <= in7)
-    .sort((a, b) => a.s.nextDue.localeCompare(b.s.nextDue))
-    .slice(0, 6);
 
   const validPayments = payments.filter((p) => p.status === "valid");
   const months = lastMonths(6);
@@ -78,8 +72,21 @@ export default async function DashboardPage() {
     .slice(0, 6);
   const pendingReminders = reminders.filter((r) => r.status === "Pending" && ids.has(r.clientId));
   const topClients = sums.filter((x) => x.s.received > 0).sort((a, b) => b.s.received - a.s.received).slice(0, 5).map((x) => ({ c: x.c, s: x.s }));
-  const recentClients = [...clients].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
   const recentPayments = [...payments].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
+  // Managers see everything that happened; staff see their own actions (same rule as the Activity page).
+  const activity = (manager ? log : log.filter((a) => a.userId === user.id)).slice(0, 6);
+  // How old the unpaid money is, counted from each client's oldest unpaid due date.
+  const ages = [
+    { label: "1 to 30 days", min: 1, max: 30 },
+    { label: "31 to 60 days", min: 31, max: 60 },
+    { label: "Over 60 days", min: 61, max: Infinity },
+  ].map((b) => ({ label: b.label, rows: overdue.filter((x) => { const d = -daysUntil(x.s.nextDue); return d >= b.min && d <= b.max; }) }))
+    .map((b) => ({ label: b.label, count: b.rows.length, amount: round2(b.rows.reduce((a, x) => a + x.s.outstanding, 0)) }));
+  const overdueAmount = round2(ages.reduce((a, b) => a + b.amount, 0));
+  const dueSoon = sums
+    .filter((x) => x.s.nextAmount > 0 && x.s.nextDue && x.s.nextDue <= in7)
+    .sort((a, b) => a.s.nextDue.localeCompare(b.s.nextDue))
+    .slice(0, 8);
   const dateLabel = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date());
 
   return (
@@ -95,192 +102,192 @@ export default async function DashboardPage() {
         }
       />
 
-      <Ticker items={[
-        ...recentPayments.slice(0, 5).map((p) => ({ tone: "ok" as const, text: `${p.clientName} paid ${formatINR(p.amount)} via ${p.method}` })),
-        ...overdue.slice(0, 4).map((x) => ({ tone: "bad" as const, text: `${x.c.name} is overdue, ${formatINR(x.s.outstanding)} pending` })),
-        ...dueToday.slice(0, 3).map((x) => ({ tone: "warn" as const, text: `${x.c.name} is due today, ${formatINR(x.s.nextAmount)}` })),
-        ...upcoming.slice(0, 3).map((x) => ({ tone: "info" as const, text: `${x.c.name} due ${formatDate(x.s.nextDue)}, ${formatINR(x.s.nextAmount)}` })),
-      ]} />
-
-      <section className="card relative mb-6 overflow-hidden p-6 sm:p-8" aria-label="Collection overview">
-        <div aria-hidden className="sheen" />
-        <div aria-hidden className="float-slow pointer-events-none absolute -right-20 -top-24 size-80 rounded-full bg-accent-500/25 blur-[90px]" />
-        <div aria-hidden className="float-slow pointer-events-none absolute -bottom-28 left-1/4 size-72 rounded-full bg-violet/20 blur-[90px]" style={{ animationDelay: "-5s" }} />
-        <div className="relative grid gap-8 lg:grid-cols-[1.4fr_1fr] lg:items-end">
-          <div>
-            <p className="eyebrow">Total received</p>
-            <p className="mt-3 text-5xl font-extrabold leading-none tracking-tight text-strong sm:text-6xl"><CountText text={formatINR(totalReceived)} /></p>
-            <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-muted">
-              {trend !== null && (
-                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${trend >= 0 ? "bg-ok/12 text-ok" : "bg-bad/12 text-bad"}`}>
-                  {trend >= 0 ? "▲" : "▼"} {Math.abs(trend)}% this month vs last
-                </span>
-              )}
-              <span>of {formatINR(totalBilling)} billed</span>
+      <section aria-label="Financial overview" className="stat-strip mb-4 lg:grid-cols-[1.5fr_1fr_1fr]">
+        <div className="p-6 sm:p-8 lg:row-span-2">
+          <p className="eyebrow">Collected this month</p>
+          <p className="figure mt-4 text-5xl leading-none sm:text-6xl"><CountText text={formatINR(thisMonth)} /></p>
+          <p className="mt-4 flex flex-wrap items-center gap-2 text-sm text-muted">
+            {trend !== null && (
+              <span className={`inline-flex items-center gap-0.5 font-bold ${trend >= 0 ? "text-ok" : "text-bad"}`}>
+                {trend >= 0 ? <ArrowUpRight className="size-4" aria-hidden /> : <ArrowDownRight className="size-4" aria-hidden />}
+                {Math.abs(trend)}%
+              </span>
+            )}
+            <span>{trend === null ? "No collections last month to compare with" : `against ${formatINR(lastMonth)} in all of last month`}</span>
+          </p>
+          <div className="mt-8">
+            <div className="mb-2 flex justify-between text-xs text-muted">
+              <span>{formatINR(totalReceived)} received of {formatINR(totalBilling)} billed</span>
+              <span className="font-bold text-accent-400">{collectedPct}%</span>
             </div>
-            <div className="mt-6">
-              <div className="mb-2 flex justify-between text-xs font-semibold text-muted">
-                <span>Collection progress</span>
-                <span className="text-strong"><CountText text={`${collectedPct}%`} /></span>
-              </div>
-              <div className="h-2.5 overflow-hidden rounded-full bg-ink-700/80 ring-1 ring-line-soft">
-                <div className="h-full origin-left rounded-full bg-[image:var(--brand-grad)] shadow-[0_0_18px_rgb(76_99_255/0.8)]" style={{ width: `${collectedPct}%`, animation: "grow-x 1.1s cubic-bezier(0.22,1,0.36,1) both" }} />
-              </div>
-            </div>
+            <div className="meter" role="img" aria-label={`${collectedPct}% of billed money collected`}><span style={{ width: `${collectedPct}%` }} /></div>
           </div>
-          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-1 lg:gap-4">
-            {[
-              { k: "Outstanding", v: formatINR(totalOutstanding), c: "text-strong", href: "" },
-              { k: "Overdue", v: String(overdue.length), c: overdue.length ? "text-bad" : "text-strong", href: "/clients?status=overdue" },
-              { k: "Due today", v: String(dueToday.length), c: "text-strong", href: "" },
-            ].map((x, i) => (
-              <div key={x.k} className={`${i === 0 ? "col-span-2 lg:col-span-1 " : ""}rounded-2xl border border-line-soft bg-ink-900/40 px-4 py-3 backdrop-blur`}>
-                <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{x.k}</dt>
-                <dd className={`mt-1 text-xl font-extrabold tracking-tight ${x.c}`}>{x.href ? <Link href={x.href} className="inline-flex items-center gap-1 underline decoration-dotted underline-offset-4 hover:text-accent-400"><CountText text={x.v} /></Link> : <CountText text={x.v} />}</dd>
-              </div>
-            ))}
-          </dl>
         </div>
+        {[
+          { k: "Outstanding", v: formatINR(totalOutstanding), h: "Billed and not yet received", href: "/clients", tone: "" },
+          { k: "Overdue", v: formatINR(overdueAmount), h: `${overdue.length} client${overdue.length === 1 ? "" : "s"} past the due date`, href: "/clients?status=overdue", tone: overdue.length ? "!text-bad" : "" },
+          { k: "Due today", v: String(dueToday.length), h: dueToday.length ? `${formatINR(round2(dueToday.reduce((a, x) => a + x.s.nextAmount, 0)))} expected` : "Nothing falls due today", href: "/clients", tone: "" },
+          { k: "Clients", v: String(activeCount), h: `active of ${clients.length}${manager ? ` · ${users.filter((u) => u.status === "active").length} team members` : ""}`, href: "/clients", tone: "" },
+        ].map((x) => (
+          <Link key={x.k} href={x.href} className="group p-5 transition-colors hover:!bg-ink-850">
+            <p className="text-xs font-semibold text-muted group-hover:text-accent-400">{x.k}</p>
+            <p className={`figure mt-2 text-3xl leading-none ${x.tone}`}><CountText text={x.v} /></p>
+            <p className="mt-2 text-xs text-muted">{x.h}</p>
+          </Link>
+        ))}
       </section>
 
-      <div className="stagger grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Total clients" value={String(clients.length)} icon={Users} />
-        <StatCard label="Active clients" value={String(activeCount)} icon={UserCheck} />
-        <StatCard label="Total billing" value={formatINR(totalBilling)} tone="accent" icon={Wallet} />
-        {manager && <StatCard label="Team members" value={String(users.filter((u) => u.status === "active").length)} icon={UserCog} />}
-      </div>
-
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Reveal className="h-full" delay={0}><section className="card h-full" aria-labelledby="rev">
-          <div className="mb-3 flex items-baseline justify-between">
-            <h2 id="rev" className="text-base font-bold tracking-tight text-strong">Monthly collection</h2>
+      <div className="mt-4 grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+        <section className="card p-6" aria-labelledby="rev">
+          <div className="mb-4 flex items-baseline justify-between gap-3">
+            <h2 id="rev" className="display text-lg">Collection trend</h2>
             <span className="text-xs text-muted">Last 6 months</span>
           </div>
-          <AreaChart title="Payments received per month" data={monthly.map((x) => ({ label: x.m.slice(5) + "/" + x.m.slice(2, 4), value: x.total }))} />
-        </section></Reveal>
+          <AreaChart title="Payments received per month" data={monthly.map((x) => ({ label: formatMonth(x.m).slice(0, 3), value: x.total }))} />
+        </section>
 
-        <Reveal className="h-full" delay={90}><section className="card h-full" aria-labelledby="mth">
-          <h2 id="mth" className="mb-4 text-base font-bold tracking-tight text-strong">Payment methods</h2>
-          {slices.length === 0 ? <Empty title="No payments yet" hint="Record a payment to see the split." /> : <Donut title="Received by payment method" data={slices} />}
-        </section></Reveal>
+        <section className="card p-6" aria-labelledby="age">
+          <h2 id="age" className="display text-lg">Overdue by age</h2>
+          <p className="mb-5 mt-1 text-sm text-muted">{overdue.length ? `${formatINR(overdueAmount)} is past its due date` : "Nothing is overdue"}</p>
+          <ul className="space-y-5">
+            {ages.map((a) => (
+              <li key={a.label}>
+                <div className="mb-2 flex items-baseline justify-between gap-3 text-sm">
+                  <span className="text-muted">{a.label} <span className="text-xs">({a.count})</span></span>
+                  <span className="figure text-lg">{formatINR(a.amount)}</span>
+                </div>
+                <div className="meter"><span style={{ width: `${overdueAmount ? Math.round((a.amount / overdueAmount) * 100) : 0}%` }} /></div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
 
-        <Reveal className="h-full" delay={0}><section className="card h-full" aria-labelledby="tc">
-          <div className="mb-4 flex items-baseline justify-between">
-            <h2 id="tc" className="text-base font-bold tracking-tight text-strong">Top clients by revenue</h2>
-            <span className="text-xs text-muted">All time received</span>
-          </div>
-          {topClients.length === 0 ? <Empty title="No payments yet" hint="Clients who pay the most appear here." /> : (
-            <ul className="space-y-4">
-              {topClients.map(({ c, s: cs }, i) => (
-                <li key={c.id}>
-                  <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <span className={`grid size-6 shrink-0 place-items-center rounded-md text-[11px] font-extrabold ${i === 0 ? "bg-[image:var(--btn-grad)] text-white" : "bg-ink-700 text-muted ring-1 ring-line"}`}>{i + 1}</span>
-                      <Link href={`/clients/${c.id}`} className="truncate font-semibold text-strong hover:text-accent-400">{c.name}</Link>
-                    </span>
-                    <span className="shrink-0 font-extrabold tracking-tight text-ok">{formatINR(cs.received)}</span>
-                  </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-ink-700">
-                    <div className="h-full origin-left rounded-full bg-[image:var(--brand-grad)]" style={{ width: `${Math.round((cs.received / topClients[0].s.received) * 100)}%`, animation: `grow-x 1s cubic-bezier(0.22,1,0.36,1) ${i * 90}ms both` }} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section></Reveal>
-
-        <Reveal className="h-full" delay={90}><section className="card h-full" aria-labelledby="up">
-          <div className="mb-3 flex items-baseline justify-between">
-            <h2 id="up" className="text-base font-bold tracking-tight text-strong">Upcoming and overdue dues</h2>
-            <span className="text-xs text-muted">Next 7 days</span>
-          </div>
-          {upcoming.length === 0 ? <Empty title="Nothing due soon" hint="Clients with a due date in the next 7 days appear here." /> : (
-            <ul className="divide-y divide-line-soft">
-              {upcoming.map(({ c, s }) => (
-                <li key={c.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                  <div>
-                    <Link href={`/clients/${c.id}`} className="font-medium text-strong hover:text-accent-400">{c.name}</Link>
-                    <DueBadge date={s.nextDue} />
-                  </div>
-                  <span className="flex items-center gap-3">
-                    <span className="text-right"><span className="font-semibold text-strong">{formatINR(s.nextAmount)}</span><span className="block text-xs text-muted">{formatDate(s.nextDue)}</span></span>
-                    <Link href={`/clients/${c.id}#remind`} className="btn-ghost min-h-9 px-3 py-1 text-xs">Remind</Link>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section></Reveal>
-
-        <Reveal className="h-full" delay={0}><section className="card h-full" aria-labelledby="rp">
-          <h2 id="rp" className="mb-3 text-base font-bold tracking-tight text-strong">Recent payments</h2>
-          {recentPayments.length === 0 ? <Empty title="No payments yet" /> : (
-            <ul className="divide-y divide-line-soft">
-              {recentPayments.map((p) => (
-                <li key={p.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                  <div>
-                    <span className="font-medium text-strong">{p.clientName}</span> <Badge value={p.status} />
-                    <span className="block text-xs text-muted">{p.method} · {formatDateTime(p.paidAt)}</span>
-                  </div>
-                  <span className="font-semibold text-ok">{formatINR(p.amount)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section></Reveal>
-
-        <Reveal className="h-full" delay={90}><section className="card h-full" aria-labelledby="rc">
-          <h2 id="rc" className="mb-3 text-base font-bold tracking-tight text-strong">Recent clients</h2>
-          {recentClients.length === 0 ? <Empty title="No clients yet" action={<Link href="/clients/new" className="btn-primary">Add your first client</Link>} /> : (
-            <ul className="divide-y divide-line-soft">
-              {recentClients.map((c) => (
-                <li key={c.id} className="flex items-center justify-between gap-3 py-3 text-sm">
-                  <span className="flex min-w-0 items-center gap-3">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-500/15 text-xs font-extrabold text-accent-400 ring-1 ring-accent-500/25">{c.name.slice(0, 1).toUpperCase()}</span>
-                    <Link href={`/clients/${c.id}`} className="truncate font-semibold text-strong hover:text-accent-400">{c.name}</Link>
-                  </span>
-                  <span className="text-xs text-muted">{formatDateTime(c.createdAt)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section></Reveal>
-
-        <Reveal className="h-full" delay={0}><section className="card h-full" aria-labelledby="fu">
-          <div className="mb-3 flex items-baseline justify-between">
-            <h2 id="fu" className="text-base font-bold tracking-tight text-strong">Follow-ups</h2>
-            <span className="text-xs text-muted">Due in 7 days or overdue</span>
-          </div>
-          {followUps.length === 0 ? <Empty title="No follow-ups due" hint="Add a follow-up date when you save a note on a client." /> : (
-            <ul className="divide-y divide-line-soft">
-              {followUps.map((n) => (
-                <li key={n.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                  <div className="min-w-0">
-                    <Link href={`/clients/${n.clientId}`} className="font-medium text-strong hover:text-accent-400">{clientName.get(n.clientId)}</Link>
-                    <p className="truncate text-xs text-muted">{n.text}</p>
-                  </div>
-                  <span className="shrink-0 text-right text-xs text-muted">{formatDate(n.followUpOn)}<DueBadge date={n.followUpOn} /></span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section></Reveal>
-
-        {manager && (
-          <Reveal className="h-full" delay={90}><section className="card h-full" aria-labelledby="pr">
-            <h2 id="pr" className="mb-3 text-base font-bold tracking-tight text-strong">Pending approvals ({pendingReminders.length})</h2>
-            {pendingReminders.length === 0 ? <Empty title="No reminders waiting" /> : (
+      <div className="mt-4 grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+        <Reveal className="h-full">
+          <section className="card h-full p-6" aria-labelledby="up">
+            <div className="mb-3 flex items-baseline justify-between gap-3">
+              <h2 id="up" className="display text-lg">Dues needing attention</h2>
+              <Link href="/clients?status=overdue" className="text-xs font-semibold text-accent-400 hover:underline">All overdue</Link>
+            </div>
+            {dueSoon.length === 0 ? <Empty title="Nothing due soon" hint="Clients with a due date in the next 7 days appear here." /> : (
               <ul className="divide-y divide-line-soft">
-                {pendingReminders.slice(0, 6).map((r) => (
-                  <li key={r.id} className="flex items-center justify-between py-2.5 text-sm">
-                    <span className="font-medium text-strong">{r.clientName}</span>
-                    <Link href={`/reminders/${r.id}`} className="btn-primary min-h-8 px-3 py-1">Review</Link>
+                {dueSoon.map(({ c, s }) => (
+                  <li key={c.id} className="flex items-center gap-3 py-3">
+                    <span aria-hidden className={`h-9 w-0.5 shrink-0 rounded-full ${s.nextDue < today ? "bg-bad" : s.nextDue === today ? "bg-warn" : "bg-accent-400"}`} />
+                    <div className="min-w-0 flex-1">
+                      <Link href={`/clients/${c.id}`} className="block truncate text-sm font-semibold text-strong hover:text-accent-400">{c.name}</Link>
+                      <DueBadge date={s.nextDue} />
+                    </div>
+                    <div className="text-right">
+                      <p className="figure text-lg leading-tight">{formatINR(s.nextAmount)}</p>
+                      <p className="text-xs text-muted">{formatDate(s.nextDue)}</p>
+                    </div>
+                    <Link href={`/clients/${c.id}#remind`} className="btn-ghost min-h-9 px-3 py-1 text-xs" aria-label={`Remind ${c.name}`}>Remind</Link>
                   </li>
                 ))}
               </ul>
             )}
-          </section></Reveal>
-        )}
+          </section>
+        </Reveal>
+
+        <div className="grid content-start gap-4">
+          {manager && (
+            <section className="card p-6" aria-labelledby="pr">
+              <h2 id="pr" className="display mb-2 text-lg">Waiting for approval <span className="text-sm text-muted">({pendingReminders.length})</span></h2>
+              {pendingReminders.length === 0 ? <p className="text-sm text-muted">No reminders are waiting.</p> : (
+                <ul className="divide-y divide-line-soft">
+                  {pendingReminders.slice(0, 5).map((r) => (
+                    <li key={r.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                      <span className="truncate font-semibold text-strong">{r.clientName}</span>
+                      <Link href={`/reminders/${r.id}`} className="btn-ghost min-h-9 px-3 py-1 text-xs">Review</Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+          <section className="card p-6" aria-labelledby="fu">
+            <h2 id="fu" className="display mb-2 text-lg">Follow-ups</h2>
+            {followUps.length === 0 ? <p className="text-sm text-muted">No follow-ups in the next 7 days.</p> : (
+              <ul className="divide-y divide-line-soft">
+                {followUps.map((n) => (
+                  <li key={n.id} className="py-2.5 text-sm">
+                    <div className="flex justify-between gap-3">
+                      <Link href={`/clients/${n.clientId}`} className="truncate font-semibold text-strong hover:text-accent-400">{clientName.get(n.clientId)}</Link>
+                      <span className="shrink-0 text-xs text-muted">{formatDate(n.followUpOn)}</span>
+                    </div>
+                    <p className="truncate text-xs text-muted">{n.text}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        <Reveal className="h-full">
+          <section className="card h-full p-6" aria-labelledby="act">
+            <div className="mb-4 flex items-baseline justify-between gap-3">
+              <h2 id="act" className="display text-lg">Recent activity</h2>
+              <Link href="/activity" className="text-xs font-semibold text-accent-400 hover:underline">View all</Link>
+            </div>
+            {activity.length === 0 ? <p className="text-sm text-muted">Nothing yet.</p> : (
+              <ol className="relative space-y-4 border-l border-line-soft pl-4">
+                {activity.map((a) => (
+                  <li key={a.id} className="relative text-sm">
+                    <span aria-hidden className="absolute -left-[19px] top-1.5 size-1.5 rounded-full bg-accent-400" />
+                    <p className="font-semibold capitalize text-strong">{a.action.replace(/[._]/g, " ")}</p>
+                    <p className="text-xs text-muted">{a.userName} · {formatDateTime(a.at)}</p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        </Reveal>
+
+        <Reveal className="h-full" delay={60}>
+          <section className="card h-full p-6" aria-labelledby="rp">
+            <div className="mb-3 flex items-baseline justify-between gap-3">
+              <h2 id="rp" className="display text-lg">Recent payments</h2>
+              <Link href="/payments" className="text-xs font-semibold text-accent-400 hover:underline">View all</Link>
+            </div>
+            {recentPayments.length === 0 ? <Empty title="No payments yet" /> : (
+              <ul className="divide-y divide-line-soft">
+                {recentPayments.map((p) => (
+                  <li key={p.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-strong">{p.clientName}</p>
+                      <p className="text-xs text-muted">{p.method} · {formatDate(p.paidAt.slice(0, 10))}{p.status === "void" ? " · voided" : ""}</p>
+                    </div>
+                    <span className={`figure text-lg ${p.status === "void" ? "!text-muted line-through" : "!text-ok"}`}>{formatINR(p.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </Reveal>
+
+        <Reveal className="h-full" delay={120}>
+          <section className="card h-full p-6" aria-labelledby="mth">
+            <h2 id="mth" className="display mb-4 text-lg">How clients pay</h2>
+            {slices.length === 0 ? <Empty title="No payments yet" hint="Record a payment to see the split." /> : <Donut title="Received by payment method, last 6 months" data={slices} />}
+            {topClients.length > 0 && (
+              <>
+                <h3 className="eyebrow mb-3 mt-6 border-t border-line-soft pt-5">Top clients</h3>
+                <ul className="space-y-2 text-sm">
+                  {topClients.slice(0, 3).map(({ c, s: cs }) => (
+                    <li key={c.id} className="flex justify-between gap-3">
+                      <Link href={`/clients/${c.id}`} className="truncate text-body hover:text-accent-400">{c.name}</Link>
+                      <span className="font-bold text-strong">{formatINR(cs.received)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+        </Reveal>
       </div>
     </>
   );

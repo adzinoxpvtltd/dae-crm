@@ -33,14 +33,14 @@ export function InstallCard() {
   const { prompt, installed, ios } = useInstallState();
 
   return (
-    <section className="card max-w-md" aria-labelledby="install">
-      <h2 id="install" className="mb-1 font-semibold text-strong">Install as an app</h2>
+    <section className="card min-w-0 p-6" aria-labelledby="install">
+      <h2 id="install" className="display mb-1 text-lg">Install as an app</h2>
       <p className="mb-4 text-sm text-muted">Opens from your home screen like an app, without the browser bar.</p>
 
       {installed ? (
         <p className="flex items-center gap-2 text-sm font-medium text-ok"><CheckCircle2 className="size-4" aria-hidden /> The app is installed on this device.</p>
       ) : prompt ? (
-        <button type="button" onClick={() => void promptInstall()} className="btn-primary">
+        <button type="button" onClick={() => void promptInstall()} className="btn-primary max-sm:min-h-11">
           <Download className="size-4" aria-hidden /> Install app
         </button>
       ) : ios ? (

@@ -25,19 +25,19 @@ export default async function ImportClientsPage() {
       <PageHeader
         title="Import clients"
         subtitle="Add many clients at once from a CSV file"
-        actions={<a href="/api/templates/clients" className="btn-ghost"><Download className="size-4" aria-hidden /> Download template</a>}
+        actions={<a href="/api/templates/clients" className="btn-ghost max-sm:min-h-11"><Download className="size-4" aria-hidden /> Download template</a>}
       />
-      <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
-        <section className="card p-6 sm:p-7">
+      <div className="grid items-start gap-4 lg:grid-cols-[1.2fr_1fr]">
+        <section className="card min-w-0 p-5 sm:p-7">
           <SectionTitle icon={Upload} title="Upload" hint="Check the file first, then import." />
           <ImportForm action={importClientsAction} />
           <p className="mt-4 text-xs text-muted">Clients that already exist (same mobile and name) are skipped. Check the file first, then import.</p>
         </section>
-        <section className="card p-6 sm:p-7">
+        <section className="card min-w-0 p-5 sm:p-7">
           <SectionTitle icon={Columns3} title="Columns" hint="Fields marked * are required." />
-          <dl className="space-y-3 text-sm">
+          <dl className="divide-y divide-line-soft text-sm">
             {COLUMNS.map(([k, v]) => (
-              <div key={k} className="rounded-xl border border-line-soft bg-ink-900/40 px-3.5 py-2.5"><dt className="font-mono text-xs font-bold text-accent-400">{k}</dt><dd className="text-muted">{v}</dd></div>
+              <div key={k} className="py-2.5"><dt className="break-words font-mono text-xs font-bold text-strong">{k}</dt><dd className="mt-1 text-muted">{v}</dd></div>
             ))}
           </dl>
         </section>

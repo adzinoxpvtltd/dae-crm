@@ -92,16 +92,16 @@ interface InvoiceLayout {
   footer: string;
 }
 
-const NAVY = rgb(0.03, 0.05, 0.12);
-const INDIGO = rgb(0.1, 0.12, 0.38);
-const ACCENT = rgb(0.29, 0.38, 0.96);
-const ACCENT_SOFT = rgb(0.93, 0.95, 1);
+const NAVY = rgb(0.031, 0.039, 0.051);
+const INDIGO = rgb(0.098, 0.118, 0.145);
+const ACCENT = rgb(0.49, 0.39, 0.21); // bronze: readable on white paper
+const ACCENT_SOFT = rgb(0.973, 0.953, 0.914);
 const INK = rgb(0.07, 0.1, 0.18);
 const MUTED = rgb(0.4, 0.45, 0.55);
-const LINE = rgb(0.87, 0.89, 0.93);
-const ZEBRA = rgb(0.97, 0.975, 0.99);
-const HEADER_TEXT = rgb(0.74, 0.8, 0.92);
-const BRAND_STOPS: [number, number, number][] = [[0.13, 0.83, 0.93], [0.29, 0.38, 0.96], [0.55, 0.36, 0.96]];
+const LINE = rgb(0.89, 0.865, 0.815);
+const ZEBRA = rgb(0.978, 0.972, 0.96);
+const HEADER_TEXT = rgb(0.77, 0.76, 0.73);
+const BRAND_STOPS: [number, number, number][] = [[0.624, 0.525, 0.365], [0.91, 0.84, 0.714], [0.624, 0.525, 0.365]];
 
 const mix = (a: [number, number, number], b: [number, number, number], t: number) =>
   rgb(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
@@ -215,7 +215,7 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
   };
 
   // Header: deep gradient band, transparent brand mark, brand-gradient edge
-  gradientRect(page, 0, H - 128, 595, 128, [[0.03, 0.05, 0.12], [0.07, 0.09, 0.28], [0.13, 0.1, 0.36]], 32);
+  gradientRect(page, 0, H - 128, 595, 128, [[0.031, 0.039, 0.051], [0.063, 0.075, 0.094], [0.098, 0.118, 0.145]], 32);
   gradientRect(page, 0, H - 132, 595, 4, BRAND_STOPS, 60);
   const markW = 92;
   const markH = (markW * 186) / 578;
@@ -295,7 +295,7 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
   layout.totals.forEach(([k, v], i) => {
     const h = heights[i];
     if (isMain(k)) {
-      gradientRect(page, tx + 8, ty - 22, tw - 16, 34, [[0.07, 0.09, 0.28], [0.29, 0.38, 0.96], [0.55, 0.36, 0.96]], 32);
+      gradientRect(page, tx + 8, ty - 22, tw - 16, 34, [[0.031, 0.039, 0.051], [0.063, 0.075, 0.094], [0.098, 0.118, 0.145]], 32);
       text(k, tx + 20, ty - 7, 10, true, rgb(1, 1, 1), 120);
       textRight(v, ty - 8, 14, true, rgb(1, 1, 1), right - 20, 130);
     } else if (isStatus(k)) {
@@ -348,11 +348,11 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
 
   // ---- Page 2 (and following pages if the terms are long): terms and the monthly plan schedule
   page = doc.addPage([595, 842]);
-  gradientRect(page, 0, H - 70, 595, 70, [[0.03, 0.05, 0.12], [0.07, 0.09, 0.28], [0.13, 0.1, 0.36]], 32);
+  gradientRect(page, 0, H - 70, 595, 70, [[0.031, 0.039, 0.051], [0.063, 0.075, 0.094], [0.098, 0.118, 0.145]], 32);
   gradientRect(page, 0, H - 74, 595, 4, BRAND_STOPS, 60);
   text(st.businessName.toUpperCase(), left, H - 34, 14, true, rgb(1, 1, 1), 300);
   text(`Terms for ${layout.number}`, left, H - 52, 9, false, HEADER_TEXT, 300);
-  textRight("TERMS & MONTHLY PLAN SCHEDULE", H - 34, 9, true, rgb(0.62, 0.7, 1), right, 230);
+  textRight("TERMS & MONTHLY PLAN SCHEDULE", H - 34, 9, true, rgb(0.84, 0.753, 0.604), right, 230);
 
   let y2 = H - 108;
   /** Starts a continuation page when the next block would run into the footer. */
@@ -360,7 +360,7 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
     if (y2 - h >= 84) return;
     gradientRect(page, left, 65, right - left, 1.5, BRAND_STOPS, 48);
     page = doc.addPage([595, 842]);
-    gradientRect(page, 0, H - 44, 595, 44, [[0.03, 0.05, 0.12], [0.07, 0.09, 0.28], [0.13, 0.1, 0.36]], 32);
+    gradientRect(page, 0, H - 44, 595, 44, [[0.031, 0.039, 0.051], [0.063, 0.075, 0.094], [0.098, 0.118, 0.145]], 32);
     gradientRect(page, 0, H - 48, 595, 4, BRAND_STOPS, 60);
     text(`${st.businessName.toUpperCase()}  |  Terms for ${layout.number} (continued)`, left, H - 28, 10, true, rgb(1, 1, 1), right - left);
     y2 = H - 84;

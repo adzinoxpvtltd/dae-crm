@@ -1,23 +1,16 @@
-import { Activity, CalendarClock, Users } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { listAudit, listUsers } from "@/lib/db";
 import { isManager } from "@/lib/permissions";
-import { dateIST, formatDateTime } from "@/lib/utils";
-import { Empty, PageHeader, Pagination, TableWrap, paginate } from "@/components/ui";
+import { dateIST, formatDate, formatDateTime } from "@/lib/utils";
+import { Empty, PageHeader, Pagination, paginate } from "@/components/ui";
+import { actionLabel } from "./labels";
 
 export const metadata = { title: "Activity" };
 
 type Search = { page?: string; user?: string; kind?: string; from?: string; to?: string; q?: string };
 
-const KIND: Record<string, string> = {
-  payment: "border-ok/40 bg-ok/10 text-ok",
-  client: "border-accent-500/40 bg-accent-500/10 text-accent-400",
-  reminder: "border-warn/40 bg-warn/10 text-warn",
-  user: "border-violet/40 bg-violet/10 text-violet",
-  login: "border-info/40 bg-info/10 text-info",
-};
-
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const timeIST = new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
 
 export default async function ActivityPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
@@ -39,25 +32,31 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const p = paginate(rows, Number(sp.page) || 1);
   const params = { user: sp.user, kind: sp.kind, from: sp.from, to: sp.to, q: sp.q };
 
+  const today = dateIST(new Date().toISOString());
+  const yesterday = dateIST(new Date(Date.now() - 86400_000).toISOString());
+  const days = new Map<string, typeof p.rows>();
+  for (const a of p.rows) {
+    const day = dateIST(a.at);
+    days.set(day, [...(days.get(day) ?? []), a]);
+  }
+  const dayName = (day: string) => (day === today ? "Today" : day === yesterday ? "Yesterday" : formatDate(day));
+
   return (
     <>
       <PageHeader title="Activity" subtitle={manager ? "Everything that happened in the CRM" : "Your recent activity"} />
 
-      <div className="stagger mb-6 grid gap-4 sm:grid-cols-3">
+      <dl className="stat-strip mb-6 grid-cols-3">
         {[
-          { k: "Events in view", v: rows.length, icon: Activity },
-          { k: "Today", v: todayCount, icon: CalendarClock },
-          { k: "People active", v: people, icon: Users },
-        ].map(({ k, v, icon: Icon }) => (
-          <div key={k} className="card card-hover flex items-center gap-4 overflow-hidden py-4">
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[image:var(--btn-grad)] text-white shadow-[0_8px_20px_-8px_rgb(76_99_255/0.9)]"><Icon className="size-5" aria-hidden /></span>
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{k}</p>
-              <p className="text-2xl font-extrabold leading-tight tracking-tight text-strong">{v}</p>
-            </div>
+          { k: "Events in view", v: rows.length },
+          { k: "Today", v: todayCount },
+          { k: "People active", v: people },
+        ].map(({ k, v }) => (
+          <div key={k} className="min-w-0 p-4 sm:px-6">
+            <dt className="text-xs font-semibold text-muted">{k}</dt>
+            <dd className="figure mt-2 text-3xl leading-none">{v}</dd>
           </div>
         ))}
-      </div>
+      </dl>
 
       <form className={`card mb-6 grid gap-3 p-4 ${manager ? "sm:grid-cols-2 2xl:grid-cols-[1fr_1fr_150px_150px_1.2fr_auto]" : "sm:grid-cols-2 2xl:grid-cols-[1fr_150px_150px_1.2fr_auto]"}`} role="search">
         {manager && (
@@ -78,46 +77,39 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
         </div>
         <div><label htmlFor="from" className="sr-only">From date</label><input id="from" name="from" type="date" defaultValue={sp.from} className="input" /></div>
         <div><label htmlFor="to" className="sr-only">To date</label><input id="to" name="to" type="date" defaultValue={sp.to} className="input" /></div>
-        <div><label htmlFor="q" className="sr-only">Search</label><input id="q" name="q" defaultValue={sp.q} placeholder="Search detail or ID" className="input" /></div>
-        <button type="submit" className="btn-ghost">Filter</button>
+        <div><label htmlFor="q" className="sr-only">Search</label><input id="q" type="search" name="q" defaultValue={sp.q} placeholder="Search detail or ID" className="input" /></div>
+        <button type="submit" className="btn-ghost max-sm:min-h-11">Filter</button>
       </form>
 
       {p.rows.length === 0 ? (
         <div className="card"><Empty title="No activity found" hint="Change the filters to see more." /></div>
       ) : (
-        <>
-          <ul className="space-y-3 md:hidden">
-            {p.rows.map((a) => (
-              <li key={a.id} className="card p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <span className={`rounded-md border px-2 py-0.5 text-xs font-semibold ${KIND[a.action.split(".")[0]] ?? "border-line bg-ink-700/60 text-muted"}`}>{a.action}</span>
-                  <span className="text-xs text-muted">{formatDateTime(a.at)}</span>
-                </div>
-                <p className="mt-2 text-sm text-strong">{a.userName || "-"} <span className="text-muted">· {a.entity} {a.entityId}</span></p>
-                {a.detail && <p className="mt-1 break-words text-xs text-muted">{a.detail}</p>}
-              </li>
-            ))}
-          </ul>
-          <div className="hidden md:block">
-        <TableWrap>
-          <thead><tr>
-            <th className="th">When</th><th className="th">User</th><th className="th">Action</th>
-            <th className="th">Record</th><th className="th">Detail</th>
-          </tr></thead>
-          <tbody className="divide-y divide-line-soft">
-            {p.rows.map((a) => (
-              <tr key={a.id}>
-                <td className="td">{formatDateTime(a.at)}</td>
-                <td className="td"><span className="inline-flex items-center gap-2"><span className="grid size-7 place-items-center rounded-lg bg-accent-500/15 text-[11px] font-extrabold text-accent-400 ring-1 ring-accent-500/25">{(a.userName || "?").slice(0, 1).toUpperCase()}</span>{a.userName || "-"}</span></td>
-                <td className="td"><span className={`rounded-md border px-2 py-0.5 text-xs font-semibold ${KIND[a.action.split(".")[0]] ?? "border-line bg-ink-700/60 text-muted"}`}>{a.action}</span></td>
-                <td className="td">{a.entity} {a.entityId}</td>
-                <td className="td max-w-xs truncate text-muted" title={a.detail}>{a.detail}</td>
-              </tr>
-            ))}
-          </tbody>
-        </TableWrap>
-          </div>
-        </>
+        <div className="space-y-6">
+          {[...days.entries()].map(([day, items]) => (
+            <section key={day} aria-labelledby={`day-${day}`}>
+              <h2 id={`day-${day}`} className="eyebrow mb-3">{dayName(day)}</h2>
+              <div className="card p-5 sm:p-6">
+                <ol className="space-y-5 border-l border-line-soft pl-5">
+                  {items.map((a) => (
+                    <li key={a.id} className="relative flex min-w-0 flex-col gap-1 text-sm sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                      <span aria-hidden className={`absolute -left-[24px] top-1.5 size-[7px] rounded-full ${a.action === "payment.void" || a.action === "client.delete" || a.action.startsWith("login.") ? "bg-bad" : "bg-accent-400"}`} />
+                      <div className="min-w-0">
+                        <p className="break-words text-muted">
+                          <span className="font-semibold text-strong">{a.userName || "-"}</span>
+                          {" · "}
+                          <span className="text-body" title={a.action}>{actionLabel(a.action)}</span>
+                        </p>
+                        <p className="break-all text-xs text-muted"><span className="capitalize">{a.entity}</span> {a.entityId}</p>
+                        {a.detail && <p className="mt-1 break-words text-xs text-muted">{a.detail}</p>}
+                      </div>
+                      <time dateTime={a.at} title={formatDateTime(a.at)} className="shrink-0 text-xs text-muted">{Number.isNaN(Date.parse(a.at)) ? "-" : timeIST.format(new Date(a.at))}</time>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </section>
+          ))}
+        </div>
       )}
       <Pagination current={p.current} pages={p.pages} total={p.total} basePath="/activity" params={params} />
     </>

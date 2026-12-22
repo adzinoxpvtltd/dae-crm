@@ -199,3 +199,10 @@ npm run rename:service:apply    # sheet me "Meta Ads Service" -> "Meta Ads Cours
 ```
 
 Lagbhag 25 clients me ek-do minute lagte hain (Google ki limit ke liye har client ke beech 3 second ka gap).
+
+## Obsidian Luxury redesign
+
+- Design notes, audit, QA and implementation reports: `docs/redesign/`
+- Colours and type are tokens in `app/globals.css`; components should not hard code colours.
+- Search everything with `/` or `Ctrl+K`.
+- Preview without real data: `MOCK_SHEETS=1 MOCK_DATA_DIR=tests/fixtures/demo-data npm run dev`, then sign in as `owner@demo.test`, `admin@demo.test` or `staff@demo.test` with `Preview#2026`. Without `MOCK_DATA_DIR`, a backup in `local-data/` is used if present.

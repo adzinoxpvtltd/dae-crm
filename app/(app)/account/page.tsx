@@ -13,20 +13,22 @@ export default async function AccountPage() {
   return (
     <>
       <PageHeader title="My account" subtitle="Your profile and sign-in security" />
-      <section className="card relative mb-6 flex max-w-2xl flex-wrap items-center gap-5 overflow-hidden p-6 sm:p-7">
-        <div aria-hidden className="sheen" />
-        <div aria-hidden className="float-slow pointer-events-none absolute -right-16 -top-20 size-60 rounded-full bg-accent-500/25 blur-[80px]" />
-        <span className="relative grid size-16 shrink-0 place-items-center rounded-2xl bg-[image:var(--brand-grad)] text-2xl font-extrabold text-white shadow-[0_14px_34px_-10px_rgb(76_99_255/0.9)]">
-          {user.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
-        </span>
-        <div className="relative min-w-0">
-          <p className="truncate text-2xl font-extrabold tracking-tight text-strong">{user.name}</p>
-          <p className="truncate text-sm text-muted">{user.email}</p>
-          <span className="badge mt-2 border-violet/40 bg-violet/10 capitalize text-violet">{user.role}</span>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <div className="grid min-w-0 gap-4">
+          <section className="card flex min-w-0 items-center gap-4 p-6" aria-labelledby="profile">
+            <span aria-hidden className="avatar size-14 text-lg">
+              {user.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
+            </span>
+            <div className="min-w-0">
+              <h2 id="profile" className="display truncate text-xl">{user.name}</h2>
+              <p className="truncate text-sm text-muted">{user.email}</p>
+              <span className="badge mt-2 border-accent-700 capitalize text-accent-400">{user.role}</span>
+            </div>
+          </section>
+          <InstallCard />
         </div>
-      </section>
-      <div className="card max-w-2xl p-6 sm:p-7">
-        <SectionTitle icon={KeyRound} title="Change password" hint="Use a strong password you do not use anywhere else." />
+        <section className="card min-w-0 p-6 sm:p-7" aria-labelledby="pw">
+          <SectionTitle id="pw" icon={KeyRound} title="Change password" hint="Use a strong password you do not use anywhere else." />
         <ActionForm action={changePasswordAction} submitLabel="Update password">
           <Field label="Current password" htmlFor="current">
             <PasswordInput id="current" name="current" autoComplete="current-password" required />
@@ -35,8 +37,8 @@ export default async function AccountPage() {
             <PasswordInput id="next" name="next" autoComplete="new-password" required minLength={10} />
           </Field>
         </ActionForm>
+        </section>
       </div>
-      <div className="mt-6"><InstallCard /></div>
     </>
   );
 }

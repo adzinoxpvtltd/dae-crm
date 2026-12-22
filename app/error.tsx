@@ -9,12 +9,12 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
   }, [error]);
 
   return (
-    <main className="relative grid min-h-screen place-items-center overflow-hidden px-4 text-center">
-      <div aria-hidden className="float-slow pointer-events-none absolute left-1/2 top-1/4 size-[520px] -translate-x-1/2 rounded-full bg-bad/15 blur-[120px]" />
-      <div className="relative flex flex-col items-center">
-        <div className="mb-8 flex justify-center"><Logo /></div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-strong">Something went wrong</h1>
-        <p className="mt-2 max-w-sm text-sm text-muted">
+    <main className="relative grid min-h-screen place-items-center px-6 py-12">
+      <div className="page-enter w-full max-w-md">
+        <div className="border-b border-line-soft pb-6"><Logo width={84} /></div>
+        <p className="eyebrow mt-8">Error</p>
+        <h1 className="display mt-3 text-4xl leading-tight sm:text-5xl">Something went wrong</h1>
+        <p className="mt-4 border-b border-line-soft pb-6 text-sm leading-relaxed text-muted">
           The page could not load. This is usually a temporary connection problem with the database. Try again in a moment.
         </p>
         <button type="button" onClick={() => retry()} className="btn-primary mt-6">Try again</button>
