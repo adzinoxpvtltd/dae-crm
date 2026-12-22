@@ -157,8 +157,8 @@ export function Field({
   hint?: string;
 }) {
   return (
-    <div>
-      <label htmlFor={htmlFor} className="label">{label}</label>
+    <div className="group/field">
+      <label htmlFor={htmlFor} className="label transition-colors duration-200 group-focus-within/field:text-accent-400">{label}</label>
       {children}
       <FieldError name={htmlFor} />
       {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
@@ -287,6 +287,31 @@ export function Ticker({ items }: { items: { tone: "ok" | "warn" | "bad" | "info
   return (
     <div className="ticker mb-6" role="marquee" aria-label="Live activity">
       <div className="ticker-track">{row("a")}{row("b")}</div>
+    </div>
+  );
+}
+
+/** Loading placeholder shaped like a list page: title, summary tiles, filter bar and table rows. */
+export function ListSkeleton({ tiles = 3, rows = 7 }: { tiles?: number; rows?: number }) {
+  return (
+    <div aria-busy="true" aria-label="Loading">
+      <div className="skeleton mb-2 h-9 w-56" />
+      <div className="skeleton mb-8 h-4 w-72 max-w-full" />
+      <div className={`mb-6 grid gap-4 ${tiles === 4 ? "grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
+        {Array.from({ length: tiles }).map((_, i) => <div key={i} className="skeleton h-[84px]" style={{ animationDelay: `${i * 120}ms` }} />)}
+      </div>
+      <div className="skeleton mb-6 h-[68px]" />
+      <div className="card overflow-hidden p-0">
+        <div className="skeleton h-12 rounded-none" />
+        {Array.from({ length: rows }).map((_, i) => (
+          <div key={i} className="flex items-center gap-4 border-t border-line-soft px-4 py-4">
+            <div className="skeleton size-9 shrink-0 rounded-xl" />
+            <div className="skeleton h-4 flex-1" style={{ maxWidth: `${55 + ((i * 17) % 35)}%` }} />
+            <div className="skeleton hidden h-4 w-24 sm:block" />
+            <div className="skeleton h-6 w-16 rounded-full" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

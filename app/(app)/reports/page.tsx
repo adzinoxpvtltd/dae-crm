@@ -161,6 +161,27 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       </div>
 
       <h2 className="mb-3 text-base font-bold tracking-tight text-strong">Month by month</h2>
+      <ul className="space-y-3 md:hidden">
+        {[...overview].reverse().map((r) => {
+          const mr = monthRange(r.m);
+          const pct = r.expected > 0 ? Math.min(100, Math.round((r.received / r.expected) * 100)) : 0;
+          return (
+            <li key={r.m} className="card p-4">
+              <div className="flex items-center justify-between">
+                <p className="font-bold text-strong">{formatMonth(r.m)}</p>
+                <Link href={`/reports?from=${mr.from}&to=${mr.to}`} className="rounded-lg px-2 py-1 text-xs font-semibold text-accent-400 hover:bg-accent-500/15">Details</Link>
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
+                <div><p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Expected</p><p className="font-semibold text-strong">{formatINR(r.expected)}</p></div>
+                <div><p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Received</p><p className="font-extrabold text-ok">{formatINR(r.received)}</p></div>
+                <div><p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Payments</p><p className="font-semibold text-strong">{r.count}</p></div>
+              </div>
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-ink-700"><div className="h-full rounded-full bg-[image:var(--brand-grad)]" style={{ width: `${pct}%` }} /></div>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="hidden md:block">
       <TableWrap>
         <thead><tr>
           <th className="th">Month</th><th className="th">Expected</th><th className="th">Received</th>
@@ -182,9 +203,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           })}
         </tbody>
       </TableWrap>
+      </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
-        <section>
+        <section className="min-w-0">
           <h2 className="mb-3 text-base font-bold tracking-tight text-strong">By client</h2>
           <div className="card">
             {byClient.size === 0 ? <Empty title="No payments in this period" /> : (
@@ -205,7 +227,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             )}
           </div>
         </section>
-        <section>
+        <section className="min-w-0">
           <h2 className="mb-3 text-base font-bold tracking-tight text-strong">All payments</h2>
           {inRange.length === 0 ? (
             <div className="card"><Empty title="No payments in this period" /></div>

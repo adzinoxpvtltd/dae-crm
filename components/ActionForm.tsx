@@ -1,7 +1,7 @@
 "use client";
 
-import { createContext, startTransition, useActionState, useContext, useEffect, useRef } from "react";
-import { Loader2 } from "lucide-react";
+import { createContext, startTransition, useActionState, useContext, useEffect, useRef, useState } from "react";
+import { Check, Loader2 } from "lucide-react";
 import type { FormState } from "@/lib/errors";
 import { useToast } from "./Toast";
 
@@ -23,7 +23,7 @@ export function FieldError({ name }: { name: string }) {
   }, [message, name]);
   if (!message) return null;
   return (
-    <p id={`${name}-error`} role="alert" className="mt-1 text-xs font-medium text-bad">
+    <p id={`${name}-error`} role="alert" className="field-error mt-1 text-xs font-medium text-bad">
       {message}
     </p>
   );
@@ -46,11 +46,15 @@ export function ActionForm({
   const [state, formAction, pending] = useActionState(action, {});
   const { toast } = useToast();
   const formRef = useRef<HTMLFormElement>(null);
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     if (state.ok) {
       toast(state.ok, "success");
-      formRef.current?.reset(); // clear e.g. password fields after a success
+      setSaved(true);
+      const t = setTimeout(() => setSaved(false), 2200);
+      formRef.current?.reset();
+      return () => clearTimeout(t);
     }
   }, [state, toast]);
 
@@ -82,9 +86,10 @@ export function ActionForm({
           </p>
         )}
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={pending} className="btn-primary">
+          <button type="submit" disabled={pending} className={`btn-primary ${saved ? "btn-success" : ""}`}>
             {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
-            {pending ? "Saving..." : submitLabel}
+            {saved && !pending && <Check className="size-4" aria-hidden />}
+            {pending ? "Saving..." : saved ? "Saved" : submitLabel}
           </button>
           {secondary}
         </div>

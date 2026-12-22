@@ -28,6 +28,25 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
   const count = (st: string) => mine.filter((r) => r.status === st).length;
   const p = paginate(rows, Number(sp.page) || 1);
 
+  const rowActions = (r: (typeof rows)[number]) => (
+    <div className="flex flex-wrap items-center gap-2">
+                    {r.status === "Pending" && isManager(user) && canApproveReminder(user, r.requestedBy) && (
+                      <Link href={`/reminders/${r.id}`} className="btn-primary min-h-8 px-3 py-1">Review</Link>
+                    )}
+                    {r.status === "Pending" && isManager(user) && !canApproveReminder(user, r.requestedBy) && (
+                      <span className="text-xs text-muted">Waiting for another approver</span>
+                    )}
+                    {r.status === "Approved" && (
+                      <Link href={`/reminders/${r.id}`} className="btn-primary min-h-8 px-3 py-1">Open WhatsApp</Link>
+                    )}
+                    {(r.status === "Pending" || r.status === "Approved") && (isManager(user) || r.requestedBy === user.id) && (
+                      <ConfirmForm action={cancelReminderAction} confirmMessage="Cancel this reminder?" label="Cancel" className="rounded-lg px-2 py-1 text-xs font-semibold text-bad transition hover:bg-bad/15">
+                        <input type="hidden" name="id" value={r.id} />
+                      </ConfirmForm>
+                    )}
+    </div>
+  );
+
   return (
     <>
       <PageHeader
@@ -74,6 +93,23 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
       {p.rows.length === 0 ? (
         <div className="card"><Empty title="No reminders" hint="Open a client with a pending balance and request a reminder." /></div>
       ) : (
+        <>
+          <ul className="space-y-3 md:hidden">
+            {p.rows.map((r) => (
+              <li key={r.id} className="card card-hover p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <Link href={`/clients/${r.clientId}`} className="inline-flex min-w-0 items-center gap-3">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-500/15 text-sm font-extrabold text-accent-400 ring-1 ring-accent-500/25">{r.clientName.slice(0, 1).toUpperCase()}</span>
+                    <span className="min-w-0"><span className="block truncate font-semibold text-strong">{r.clientName}</span><span className="block text-xs text-muted">{r.mobile} · due {formatDate(r.dueDate)}</span></span>
+                  </Link>
+                  <Badge value={r.status} />
+                </div>
+                <p className="mt-3 text-xs text-muted">Requested by {nameOf.get(r.requestedBy) ?? "-"} · {formatDateTime(r.createdAt)}</p>
+                <div className="mt-3 border-t border-line-soft pt-3">{rowActions(r)}</div>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden md:block">
         <TableWrap>
           <thead><tr>
             <th className="th">Client</th><th className="th">Mobile</th><th className="th">Due</th>
@@ -91,27 +127,14 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
                 <td className="td">{r.sentAt ? <>{nameOf.get(r.sentBy) ?? "-"}<div className="text-xs text-muted">{formatDateTime(r.sentAt)}</div></> : "-"}</td>
                 <td className="td"><Badge value={r.status} /></td>
                 <td className="td">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {r.status === "Pending" && isManager(user) && canApproveReminder(user, r.requestedBy) && (
-                      <Link href={`/reminders/${r.id}`} className="btn-primary min-h-8 px-3 py-1">Review</Link>
-                    )}
-                    {r.status === "Pending" && isManager(user) && !canApproveReminder(user, r.requestedBy) && (
-                      <span className="text-xs text-muted">Waiting for another approver</span>
-                    )}
-                    {r.status === "Approved" && (
-                      <Link href={`/reminders/${r.id}`} className="btn-primary min-h-8 px-3 py-1">Open WhatsApp</Link>
-                    )}
-                    {(r.status === "Pending" || r.status === "Approved") && (isManager(user) || r.requestedBy === user.id) && (
-                      <ConfirmForm action={cancelReminderAction} confirmMessage="Cancel this reminder?" label="Cancel" className="rounded-lg px-2 py-1 text-xs font-semibold text-bad transition hover:bg-bad/15">
-                        <input type="hidden" name="id" value={r.id} />
-                      </ConfirmForm>
-                    )}
-                  </div>
+                  {rowActions(r)}
                 </td>
               </tr>
             ))}
           </tbody>
         </TableWrap>
+          </div>
+        </>
       )}
       <Pagination current={p.current} pages={p.pages} total={p.total} basePath="/reminders" params={{ status: sp.status }} />
     </>

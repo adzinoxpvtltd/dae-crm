@@ -148,3 +148,29 @@ export function ParticleField({ className = "" }: { className?: string }) {
 
   return <canvas ref={ref} aria-hidden className={`pointer-events-none absolute inset-0 size-full ${className}`} />;
 }
+
+/** Fades a block in when it scrolls into view. Content stays visible without JavaScript and for reduced motion. */
+export function Reveal({ children, delay = 0, className = "" }: { children: React.ReactNode; delay?: number; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState<"idle" | "armed" | "in">("idle");
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || reduced() || !("IntersectionObserver" in window)) return;
+    if (el.getBoundingClientRect().top < window.innerHeight * 0.92) return; // already on screen: leave it alone
+    setState("armed");
+    const io = new IntersectionObserver((e) => { if (e[0]?.isIntersecting) { setState("in"); io.disconnect(); } }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      className={`${className} ${state === "armed" ? "reveal-armed" : state === "in" ? "reveal-in" : ""}`}
+      style={{ ["--d" as string]: `${delay}ms` }}
+    >
+      {children}
+    </div>
+  );
+}

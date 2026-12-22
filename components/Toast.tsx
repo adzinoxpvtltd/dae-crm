@@ -34,15 +34,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={t.id}
             role={t.kind === "error" ? "alert" : "status"}
-            className={`toast-enter pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-xl backdrop-blur ${
-              t.kind === "error" ? "border-bad/50 bg-ink-800 text-bad" : "border-ok/50 bg-ink-800 text-ok"
+            className={`toast-enter pointer-events-auto relative flex items-start gap-3 overflow-hidden rounded-2xl border px-4 py-3 text-sm shadow-[0_24px_50px_-16px_rgb(0_0_0/0.8)] backdrop-blur-xl ${
+              t.kind === "error" ? "border-bad/50 bg-[var(--glass-strong)] text-bad" : "border-ok/40 bg-[var(--glass-strong)] text-ok"
             }`}
           >
             {t.kind === "error" ? <XCircle className="mt-0.5 size-4 shrink-0" aria-hidden /> : <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />}
             <p className="flex-1 text-strong">{t.message}</p>
-            <button type="button" onClick={() => dismiss(t.id)} aria-label="Dismiss" className="text-muted hover:text-strong">
+            <button type="button" onClick={() => dismiss(t.id)} aria-label="Dismiss" className="text-muted transition hover:rotate-90 hover:text-strong">
               <X className="size-4" />
             </button>
+            <span aria-hidden className={`toast-bar absolute inset-x-0 bottom-0 h-0.5 ${t.kind === "error" ? "bg-bad" : "bg-ok"}`} />
           </div>
         ))}
       </div>

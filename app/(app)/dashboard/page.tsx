@@ -11,7 +11,7 @@ import {
 } from "@/lib/utils";
 import { AreaChart, Donut } from "@/components/Charts";
 import { Badge, DueBadge, Empty, PageHeader, StatCard, Ticker } from "@/components/ui";
-import { CountText } from "@/components/Motion";
+import { CountText, Reveal } from "@/components/Motion";
 
 export const metadata = { title: "Dashboard" };
 
@@ -77,6 +77,7 @@ export default async function DashboardPage() {
     .sort((a, b) => a.followUpOn.localeCompare(b.followUpOn))
     .slice(0, 6);
   const pendingReminders = reminders.filter((r) => r.status === "Pending" && ids.has(r.clientId));
+  const topClients = sums.filter((x) => x.s.received > 0).sort((a, b) => b.s.received - a.s.received).slice(0, 5).map((x) => ({ c: x.c, s: x.s }));
   const recentClients = [...clients].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
   const recentPayments = [...payments].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
   const dateLabel = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date());
@@ -149,21 +150,46 @@ export default async function DashboardPage() {
         {manager && <StatCard label="Team members" value={String(users.filter((u) => u.status === "active").length)} icon={UserCog} />}
       </div>
 
-      <div className="stagger mt-6 grid gap-6 lg:grid-cols-2">
-        <section className="card" aria-labelledby="rev">
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <Reveal className="h-full" delay={0}><section className="card h-full" aria-labelledby="rev">
           <div className="mb-3 flex items-baseline justify-between">
             <h2 id="rev" className="text-base font-bold tracking-tight text-strong">Monthly collection</h2>
             <span className="text-xs text-muted">Last 6 months</span>
           </div>
           <AreaChart title="Payments received per month" data={monthly.map((x) => ({ label: x.m.slice(5) + "/" + x.m.slice(2, 4), value: x.total }))} />
-        </section>
+        </section></Reveal>
 
-        <section className="card" aria-labelledby="mth">
+        <Reveal className="h-full" delay={90}><section className="card h-full" aria-labelledby="mth">
           <h2 id="mth" className="mb-4 text-base font-bold tracking-tight text-strong">Payment methods</h2>
           {slices.length === 0 ? <Empty title="No payments yet" hint="Record a payment to see the split." /> : <Donut title="Received by payment method" data={slices} />}
-        </section>
+        </section></Reveal>
 
-        <section className="card" aria-labelledby="up">
+        <Reveal className="h-full" delay={0}><section className="card h-full" aria-labelledby="tc">
+          <div className="mb-4 flex items-baseline justify-between">
+            <h2 id="tc" className="text-base font-bold tracking-tight text-strong">Top clients by revenue</h2>
+            <span className="text-xs text-muted">All time received</span>
+          </div>
+          {topClients.length === 0 ? <Empty title="No payments yet" hint="Clients who pay the most appear here." /> : (
+            <ul className="space-y-4">
+              {topClients.map(({ c, s: cs }, i) => (
+                <li key={c.id}>
+                  <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <span className={`grid size-6 shrink-0 place-items-center rounded-md text-[11px] font-extrabold ${i === 0 ? "bg-[image:var(--btn-grad)] text-white" : "bg-ink-700 text-muted ring-1 ring-line"}`}>{i + 1}</span>
+                      <Link href={`/clients/${c.id}`} className="truncate font-semibold text-strong hover:text-accent-400">{c.name}</Link>
+                    </span>
+                    <span className="shrink-0 font-extrabold tracking-tight text-ok">{formatINR(cs.received)}</span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-ink-700">
+                    <div className="h-full origin-left rounded-full bg-[image:var(--brand-grad)]" style={{ width: `${Math.round((cs.received / topClients[0].s.received) * 100)}%`, animation: `grow-x 1s cubic-bezier(0.22,1,0.36,1) ${i * 90}ms both` }} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section></Reveal>
+
+        <Reveal className="h-full" delay={90}><section className="card h-full" aria-labelledby="up">
           <div className="mb-3 flex items-baseline justify-between">
             <h2 id="up" className="text-base font-bold tracking-tight text-strong">Upcoming and overdue dues</h2>
             <span className="text-xs text-muted">Next 7 days</span>
@@ -181,9 +207,9 @@ export default async function DashboardPage() {
               ))}
             </ul>
           )}
-        </section>
+        </section></Reveal>
 
-        <section className="card" aria-labelledby="rp">
+        <Reveal className="h-full" delay={0}><section className="card h-full" aria-labelledby="rp">
           <h2 id="rp" className="mb-3 text-base font-bold tracking-tight text-strong">Recent payments</h2>
           {recentPayments.length === 0 ? <Empty title="No payments yet" /> : (
             <ul className="divide-y divide-line-soft">
@@ -198,9 +224,9 @@ export default async function DashboardPage() {
               ))}
             </ul>
           )}
-        </section>
+        </section></Reveal>
 
-        <section className="card" aria-labelledby="rc">
+        <Reveal className="h-full" delay={90}><section className="card h-full" aria-labelledby="rc">
           <h2 id="rc" className="mb-3 text-base font-bold tracking-tight text-strong">Recent clients</h2>
           {recentClients.length === 0 ? <Empty title="No clients yet" action={<Link href="/clients/new" className="btn-primary">Add your first client</Link>} /> : (
             <ul className="divide-y divide-line-soft">
@@ -215,9 +241,9 @@ export default async function DashboardPage() {
               ))}
             </ul>
           )}
-        </section>
+        </section></Reveal>
 
-        <section className="card" aria-labelledby="fu">
+        <Reveal className="h-full" delay={0}><section className="card h-full" aria-labelledby="fu">
           <div className="mb-3 flex items-baseline justify-between">
             <h2 id="fu" className="text-base font-bold tracking-tight text-strong">Follow-ups</h2>
             <span className="text-xs text-muted">Due in 7 days or overdue</span>
@@ -235,10 +261,10 @@ export default async function DashboardPage() {
               ))}
             </ul>
           )}
-        </section>
+        </section></Reveal>
 
         {manager && (
-          <section className="card" aria-labelledby="pr">
+          <Reveal className="h-full" delay={90}><section className="card h-full" aria-labelledby="pr">
             <h2 id="pr" className="mb-3 text-base font-bold tracking-tight text-strong">Pending approvals ({pendingReminders.length})</h2>
             {pendingReminders.length === 0 ? <Empty title="No reminders waiting" /> : (
               <ul className="divide-y divide-line-soft">
@@ -250,7 +276,7 @@ export default async function DashboardPage() {
                 ))}
               </ul>
             )}
-          </section>
+          </section></Reveal>
         )}
       </div>
     </>

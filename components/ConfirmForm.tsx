@@ -47,12 +47,12 @@ export function ConfirmForm({
         onClick={(e) => {
           if (e.target === dialogRef.current) setOpen(false);
         }}
-        className="pop-enter m-auto w-[min(92vw,420px)] whitespace-normal rounded-2xl border border-line bg-ink-800 p-0 text-left text-body shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm"
+        className="m-auto w-[min(92vw,440px)] whitespace-normal overflow-hidden rounded-3xl border border-line-soft bg-[var(--glass-strong)] p-0 text-left text-body shadow-[0_40px_90px_-20px_rgb(0_0_0/0.85)] backdrop-blur-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm"
       >
-        <div className="p-6">
+        <div className="relative p-6"><div aria-hidden className="pointer-events-none absolute -right-10 -top-12 size-40 rounded-full bg-bad/20 blur-3xl" />
           <div className="mb-3 flex items-center gap-3">
-            <span className="grid size-10 place-items-center rounded-full bg-bad/15 text-bad"><AlertTriangle className="size-5" aria-hidden /></span>
-            <h2 className="text-base font-semibold text-strong">Are you sure?</h2>
+            <span className="relative grid size-11 place-items-center rounded-2xl bg-bad/15 text-bad ring-1 ring-bad/30"><AlertTriangle className="size-5" aria-hidden /></span>
+            <h2 className="text-lg font-extrabold tracking-tight text-strong">Are you sure?</h2>
           </div>
           <p className="text-sm text-muted">{confirmMessage}</p>
           {dialogFields && <div className="mt-4">{dialogFields}</div>}

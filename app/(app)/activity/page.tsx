@@ -85,6 +85,20 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       {p.rows.length === 0 ? (
         <div className="card"><Empty title="No activity found" hint="Change the filters to see more." /></div>
       ) : (
+        <>
+          <ul className="space-y-3 md:hidden">
+            {p.rows.map((a) => (
+              <li key={a.id} className="card p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <span className={`rounded-md border px-2 py-0.5 text-xs font-semibold ${KIND[a.action.split(".")[0]] ?? "border-line bg-ink-700/60 text-muted"}`}>{a.action}</span>
+                  <span className="text-xs text-muted">{formatDateTime(a.at)}</span>
+                </div>
+                <p className="mt-2 text-sm text-strong">{a.userName || "-"} <span className="text-muted">· {a.entity} {a.entityId}</span></p>
+                {a.detail && <p className="mt-1 break-words text-xs text-muted">{a.detail}</p>}
+              </li>
+            ))}
+          </ul>
+          <div className="hidden md:block">
         <TableWrap>
           <thead><tr>
             <th className="th">When</th><th className="th">User</th><th className="th">Action</th>
@@ -102,6 +116,8 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             ))}
           </tbody>
         </TableWrap>
+          </div>
+        </>
       )}
       <Pagination current={p.current} pages={p.pages} total={p.total} basePath="/activity" params={params} />
     </>

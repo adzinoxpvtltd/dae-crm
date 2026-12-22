@@ -9,7 +9,7 @@ export interface Point { label: string; value: number }
 
 export function AreaChart({ data, title }: { data: Point[]; title: string }) {
   const [active, setActive] = useState<number | null>(null);
-  const W = 600, H = 220, padL = 28, padR = 28, padT = 28, padB = 28;
+  const W = 600, H = 270, padL = 28, padR = 28, padT = 28, padB = 28;
   const max = Math.max(1, ...data.map((d) => d.value));
   const x = (i: number) => padL + (data.length === 1 ? (W - padL - padR) / 2 : (i * (W - padL - padR)) / (data.length - 1));
   const y = (v: number) => padT + (1 - v / max) * (H - padT - padB);
