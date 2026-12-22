@@ -7,32 +7,33 @@
 
 export const REFUND_POLICY = "All payments are non-refundable.";
 
-/** What happens in one billing month. The month starts on the payment date. */
+/** What happens in one month of the course plan. The month starts on the payment date. */
 export const TIMELINE: { when: string; work: string }[] = [
-  { when: "Day 1 to 2", work: "Payment confirmed. Onboarding call. You share ad account access, logo, offer details and creatives." },
-  { when: "Day 3 to 5", work: "Account and competitor audit. Strategy, audience and campaign plan sent to you for approval." },
-  { when: "Day 5 to 7", work: "Ad creatives and copy prepared. Campaigns go live after your approval." },
-  { when: "Day 8 to 25", work: "Daily monitoring and optimisation. Weekly progress update on WhatsApp or email." },
-  { when: "Day 26 to 30", work: "Monthly performance report and plan for next month. Next payment falls due on the same date." },
+  { when: "Day 1 to 2", work: "Payment confirmed. Your course access and joining details are shared with you." },
+  { when: "Day 3 to 7", work: "Start of the month's lessons: Meta Ads basics, account setup and study material." },
+  { when: "Day 8 to 20", work: "Lessons and practical work on campaigns, audiences and ad creatives." },
+  { when: "Day 21 to 28", work: "Practice, review of your work and doubt clearing." },
+  { when: "Day 29 to 30", work: "Month wrap-up. The next payment of your monthly plan falls due on the same date." },
 ];
 
-/** What the client can expect once they have paid. */
+/** What the student can expect once they have paid. */
 export const AFTER_PAYMENT: string[] = [
   "You receive this receipt and invoice. Please keep it for your records.",
-  "Work starts within 2 working days of payment, once we have the access and material we need from you.",
-  "You get regular updates and one performance report every month. Support is available Monday to Saturday, 10 AM to 7 PM IST.",
-  "Your next payment is due on the same date every month. Please pay on time so the work continues without a break.",
+  "Course access starts within 2 working days of payment.",
+  "Doubt support is available Monday to Saturday, 10 AM to 7 PM IST.",
+  "Your next payment is due on the same date every month. Please pay on time so your course access continues without a break.",
 ];
 
 /** Terms other than the refund policy (which is always printed first). */
 export const EXTRA_TERMS: string[] = [
-  "Ad budget (Meta, Google and other platform spend) is not part of our fee. You pay it directly to the platform.",
-  "We work to get the best results, but we do not guarantee a fixed number of leads, sales or return on ad spend. Results depend on budget, offer, market and creatives.",
-  "Timelines depend on you sharing access, content and approvals on time. Delays from your side move the timeline.",
-  "If a payment is more than 3 days late, work may be paused until it is received.",
-  "To stop the service, tell us at least 7 days before the next due date. The fee for the current month is not refundable.",
-  "Work outside the agreed scope is quoted separately before we start.",
-  "Your ad accounts, pages and data stay yours. We keep your business information confidential.",
+  "This fee is for the Meta Ads Course. It does not include running or managing advertisements for you.",
+  "Any ad budget you spend while practising is paid by you directly to Meta and is not part of the course fee.",
+  "We do not guarantee any job, income, leads or sales from this course. Results depend on your own practice and effort.",
+  "Please attend the lessons and complete the practice work on time to get the full benefit of the course.",
+  "If a payment is more than 3 days late, course access may be paused until it is received.",
+  "To stop the monthly plan, tell us at least 7 days before the next due date. The fee for the current month is not refundable.",
+  "Course material is for your personal use only. Do not copy, share or resell it.",
+  "Your ad accounts and data stay yours. We keep your personal information confidential.",
 ];
 
 export const TERMS: string[] = [`Refund policy: ${REFUND_POLICY}`, ...EXTRA_TERMS];
