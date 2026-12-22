@@ -12,6 +12,7 @@ export default async function BackupPage() {
     <>
       <PageHeader title="Backup" subtitle="Keep a copy of all your data outside Google Sheets" />
       <section className="card relative mb-6 overflow-hidden p-6 sm:p-8">
+        <div aria-hidden className="sheen" />
         <div aria-hidden className="float-slow pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-accent-500/25 blur-[90px]" />
         <div aria-hidden className="float-slow pointer-events-none absolute -bottom-24 left-1/3 size-64 rounded-full bg-violet/20 blur-[90px]" style={{ animationDelay: "-5s" }} />
         <div className="relative flex flex-wrap items-center justify-between gap-6">

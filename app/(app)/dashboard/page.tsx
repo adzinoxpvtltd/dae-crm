@@ -10,7 +10,8 @@ import {
   formatDate, formatDateTime, formatINR, lastMonths, monthIST, round2, todayIST,
 } from "@/lib/utils";
 import { AreaChart, Donut } from "@/components/Charts";
-import { Badge, DueBadge, Empty, PageHeader, StatCard } from "@/components/ui";
+import { Badge, DueBadge, Empty, PageHeader, StatCard, Ticker } from "@/components/ui";
+import { CountText } from "@/components/Motion";
 
 export const metadata = { title: "Dashboard" };
 
@@ -93,13 +94,21 @@ export default async function DashboardPage() {
         }
       />
 
+      <Ticker items={[
+        ...recentPayments.slice(0, 5).map((p) => ({ tone: "ok" as const, text: `${p.clientName} paid ${formatINR(p.amount)} via ${p.method}` })),
+        ...overdue.slice(0, 4).map((x) => ({ tone: "bad" as const, text: `${x.c.name} is overdue, ${formatINR(x.s.outstanding)} pending` })),
+        ...dueToday.slice(0, 3).map((x) => ({ tone: "warn" as const, text: `${x.c.name} is due today, ${formatINR(x.s.nextAmount)}` })),
+        ...upcoming.slice(0, 3).map((x) => ({ tone: "info" as const, text: `${x.c.name} due ${formatDate(x.s.nextDue)}, ${formatINR(x.s.nextAmount)}` })),
+      ]} />
+
       <section className="card relative mb-6 overflow-hidden p-6 sm:p-8" aria-label="Collection overview">
+        <div aria-hidden className="sheen" />
         <div aria-hidden className="float-slow pointer-events-none absolute -right-20 -top-24 size-80 rounded-full bg-accent-500/25 blur-[90px]" />
         <div aria-hidden className="float-slow pointer-events-none absolute -bottom-28 left-1/4 size-72 rounded-full bg-violet/20 blur-[90px]" style={{ animationDelay: "-5s" }} />
         <div className="relative grid gap-8 lg:grid-cols-[1.4fr_1fr] lg:items-end">
           <div>
             <p className="eyebrow">Total received</p>
-            <p className="mt-3 text-5xl font-extrabold leading-none tracking-tight text-strong sm:text-6xl">{formatINR(totalReceived)}</p>
+            <p className="mt-3 text-5xl font-extrabold leading-none tracking-tight text-strong sm:text-6xl"><CountText text={formatINR(totalReceived)} /></p>
             <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-muted">
               {trend !== null && (
                 <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${trend >= 0 ? "bg-ok/12 text-ok" : "bg-bad/12 text-bad"}`}>
@@ -111,7 +120,7 @@ export default async function DashboardPage() {
             <div className="mt-6">
               <div className="mb-2 flex justify-between text-xs font-semibold text-muted">
                 <span>Collection progress</span>
-                <span className="text-strong">{collectedPct}%</span>
+                <span className="text-strong"><CountText text={`${collectedPct}%`} /></span>
               </div>
               <div className="h-2.5 overflow-hidden rounded-full bg-ink-700/80 ring-1 ring-line-soft">
                 <div className="h-full origin-left rounded-full bg-[image:var(--brand-grad)] shadow-[0_0_18px_rgb(76_99_255/0.8)]" style={{ width: `${collectedPct}%`, animation: "grow-x 1.1s cubic-bezier(0.22,1,0.36,1) both" }} />
@@ -126,7 +135,7 @@ export default async function DashboardPage() {
             ].map((x, i) => (
               <div key={x.k} className={`${i === 0 ? "col-span-2 lg:col-span-1 " : ""}rounded-2xl border border-line-soft bg-ink-900/40 px-4 py-3 backdrop-blur`}>
                 <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{x.k}</dt>
-                <dd className={`mt-1 text-xl font-extrabold tracking-tight ${x.c}`}>{x.v}</dd>
+                <dd className={`mt-1 text-xl font-extrabold tracking-tight ${x.c}`}><CountText text={x.v} /></dd>
               </div>
             ))}
           </dl>

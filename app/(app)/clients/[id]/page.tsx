@@ -7,6 +7,7 @@ import { getClient, listAudit, listNotes, listPayments, listReminders, listUsers
 import { rateFor, summarizeClient } from "@/lib/finance";
 import { canViewClient, isManager } from "@/lib/permissions";
 import { defaultReminderMessage, formatDate, formatDateTime, formatINR, todayIST } from "@/lib/utils";
+import { CountText } from "@/components/Motion";
 import { ActionForm } from "@/components/ActionForm";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { Badge, DueBadge, Empty, ErrorBanner, Field, TableWrap } from "@/components/ui";
@@ -96,6 +97,7 @@ export default async function ClientProfilePage({
       <ErrorBanner message={error} />
 
       <section className="card relative mb-6 overflow-hidden p-6 sm:p-8" aria-label="Client overview">
+        <div aria-hidden className="sheen" />
         <div aria-hidden className="float-slow pointer-events-none absolute -right-20 -top-24 size-80 rounded-full bg-accent-500/25 blur-[90px]" />
         <div aria-hidden className="float-slow pointer-events-none absolute -bottom-28 left-1/4 size-72 rounded-full bg-violet/20 blur-[90px]" style={{ animationDelay: "-5s" }} />
         <div className="relative flex flex-wrap items-start justify-between gap-5">
@@ -129,14 +131,14 @@ export default async function ClientProfilePage({
               ].map((x) => (
                 <div key={x.k} className="rounded-2xl border border-line-soft bg-ink-900/40 px-4 py-3.5 backdrop-blur">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{x.k}</p>
-                  <p className={`mt-1.5 text-lg font-extrabold tracking-tight sm:text-2xl ${x.c}`}>{x.v}</p>
+                  <p className={`mt-1.5 text-lg font-extrabold tracking-tight sm:text-2xl ${x.c}`}><CountText text={x.v} /></p>
                   {x.h && <p className="mt-0.5 text-[11px] text-muted">{x.h}</p>}
                 </div>
               ))}
             </div>
             <div className="mt-5">
               <div className="mb-2 flex justify-between text-xs font-semibold text-muted">
-                <span>Paid</span><span className="text-strong">{paidPct}%</span>
+                <span>Paid</span><span className="text-strong"><CountText text={`${paidPct}%`} /></span>
               </div>
               <div className="h-2.5 overflow-hidden rounded-full bg-ink-700/80 ring-1 ring-line-soft">
                 <div className="h-full origin-left rounded-full bg-[image:var(--brand-grad)] shadow-[0_0_18px_rgb(76_99_255/0.8)]" style={{ width: `${paidPct}%`, animation: "grow-x 1.1s cubic-bezier(0.22,1,0.36,1) both" }} />

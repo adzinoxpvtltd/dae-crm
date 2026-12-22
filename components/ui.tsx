@@ -4,6 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import type { PaymentState } from "@/lib/finance";
 import { daysUntil } from "@/lib/utils";
 import { FieldError } from "./ActionForm";
+import { CountText } from "./Motion";
 
 export function PageHeader({
   title,
@@ -69,7 +70,7 @@ export function StatCard({
         <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{label}</p>
         {Icon && <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${iconBg}`}><Icon className="size-[18px]" aria-hidden /></span>}
       </div>
-      <p className={`relative mt-4 text-[1.65rem] font-extrabold leading-none tracking-tight ${color}`}>{value}</p>
+      <p className={`relative mt-4 text-[1.65rem] font-extrabold leading-none tracking-tight ${color}`}><CountText text={value} /></p>
       <div className="relative mt-2.5 flex min-h-4 flex-wrap items-center gap-2 text-xs text-muted">
         {trend !== undefined && trend !== null && (
           <span className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-bold ${trend >= 0 ? "bg-ok/12 text-ok" : "bg-bad/12 text-bad"}`}>
@@ -270,4 +271,22 @@ export function sortRows<T>(rows: T[], sort: string | undefined, dir: string | u
     const y = get(b);
     return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))) * sign;
   });
+}
+
+/** Endless scrolling strip of live items (pauses on hover). */
+export function Ticker({ items }: { items: { tone: "ok" | "warn" | "bad" | "info"; text: string }[] }) {
+  if (items.length === 0) return null;
+  const dot = { ok: "bg-ok text-ok", warn: "bg-warn text-warn", bad: "bg-bad text-bad", info: "bg-info text-info" };
+  const row = (suffix: string) =>
+    items.map((it, i) => (
+      <span key={`${suffix}${i}`} className="inline-flex shrink-0 items-center gap-2.5 rounded-full border border-line-soft bg-ink-800/60 px-4 py-2 text-sm text-body backdrop-blur">
+        <span className={`ping size-2 rounded-full ${dot[it.tone]}`} aria-hidden />
+        {it.text}
+      </span>
+    ));
+  return (
+    <div className="ticker mb-6" role="marquee" aria-label="Live activity">
+      <div className="ticker-track">{row("a")}{row("b")}</div>
+    </div>
+  );
 }

@@ -69,7 +69,7 @@ export function AppShell({
             : "text-muted hover:bg-ink-700/70 hover:text-strong"
         }`}
       >
-        {active && <span aria-hidden className="absolute -left-3 top-2.5 bottom-2.5 w-1 rounded-r-full bg-[image:var(--brand-grad)] shadow-[0_0_14px_rgb(76_99_255/0.9)]" />}
+        {active && <span aria-hidden className="absolute -left-3 top-2.5 bottom-2.5 w-1 rounded-r-full bg-[image:var(--brand-grad)] [animation:glow-pulse_2.4s_ease-in-out_infinite]" />}
         <span className={`grid size-8 place-items-center rounded-lg transition ${active ? "bg-[image:var(--btn-grad)] text-white shadow-[0_6px_16px_-6px_rgb(76_99_255/0.9)]" : "bg-ink-700/60 group-hover:bg-ink-700"}`}>
           <Icon className="size-4" aria-hidden />
         </span>

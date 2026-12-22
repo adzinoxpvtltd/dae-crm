@@ -5,6 +5,7 @@ import { listClients, listPayments, listUsers } from "@/lib/db";
 import { groupPaymentsByClient, rateFor, summarizeClient } from "@/lib/finance";
 import { canViewClient, isManager } from "@/lib/permissions";
 import { formatDate, formatDateTime, formatINR, normalizeMobile, todayIST } from "@/lib/utils";
+import { CountText } from "@/components/Motion";
 import {
   Badge, DueBadge, Empty, PageHeader, Pagination, SortTh, TableWrap, paginate, sortRows,
 } from "@/components/ui";
@@ -92,7 +93,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
             <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${g ? "bg-[image:var(--btn-grad)] text-white shadow-[0_8px_20px_-8px_rgb(76_99_255/0.9)]" : bad ? "bg-bad/15 text-bad ring-1 ring-bad/30" : "bg-ink-700/80 text-accent-400 ring-1 ring-line"}`}><Icon className="size-5" aria-hidden /></span>
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{k}</p>
-              <p className={`text-2xl font-extrabold leading-tight tracking-tight ${bad ? "text-bad" : "text-strong"}`}>{v}</p>
+              <p className={`text-2xl font-extrabold leading-tight tracking-tight ${bad ? "text-bad" : "text-strong"}`}><CountText text={v} /></p>
             </div>
           </div>
         ))}

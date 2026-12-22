@@ -7,6 +7,7 @@ import {
   dateIST, formatDate, formatDateTime, formatINR, formatMonth, lastMonths, monthRange, round2, todayIST,
 } from "@/lib/utils";
 import { Donut, GroupedBars } from "@/components/Charts";
+import { CountText } from "@/components/Motion";
 import { PrintButton } from "@/components/PrintButton";
 import { Empty, PageHeader, TableWrap } from "@/components/ui";
 
@@ -111,6 +112,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       </div>
 
       <section className="card relative mb-6 overflow-hidden p-6 sm:p-8" aria-label="Period summary">
+        <div aria-hidden className="sheen" />
         <div aria-hidden className="float-slow pointer-events-none absolute -right-20 -top-24 size-80 rounded-full bg-accent-500/25 blur-[90px]" />
         <div aria-hidden className="float-slow pointer-events-none absolute -bottom-28 left-1/4 size-72 rounded-full bg-violet/20 blur-[90px]" style={{ animationDelay: "-5s" }} />
         <div className="relative grid gap-8 md:grid-cols-[auto_1fr] md:items-center">
@@ -123,14 +125,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             </svg>
             <div className="absolute inset-0 grid place-items-center text-center">
               <div>
-                <p className="text-3xl font-extrabold tracking-tight text-strong">{rate === null ? "-" : `${rate}%`}</p>
+                <p className="text-3xl font-extrabold tracking-tight text-strong"><CountText text={rate === null ? "-" : `${rate}%`} /></p>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Collected</p>
               </div>
             </div>
           </div>
           <div>
             <p className="eyebrow">Received · {range.label}</p>
-            <p className="mt-2 text-5xl font-extrabold leading-none tracking-tight text-strong sm:text-6xl">{formatINR(received)}</p>
+            <p className="mt-2 text-5xl font-extrabold leading-none tracking-tight text-strong sm:text-6xl"><CountText text={formatINR(received)} /></p>
             <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
               {[
                 { k: "Expected billing", v: formatINR(expected) },
@@ -139,7 +141,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               ].map((x) => (
                 <div key={x.k} className="rounded-2xl border border-line-soft bg-ink-900/40 px-4 py-3 backdrop-blur">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{x.k}</p>
-                  <p className="mt-1 text-xl font-extrabold tracking-tight text-strong">{x.v}</p>
+                  <p className="mt-1 text-xl font-extrabold tracking-tight text-strong"><CountText text={x.v} /></p>
                 </div>
               ))}
             </div>

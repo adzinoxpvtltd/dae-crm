@@ -22,6 +22,7 @@ export default async function TeamMemberPage({ params }: { params: Promise<{ id:
   return (
     <>
       <section className="card relative mb-6 flex flex-wrap items-center justify-between gap-5 overflow-hidden p-6 sm:p-8">
+        <div aria-hidden className="sheen" />
         <div aria-hidden className="float-slow pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-accent-500/25 blur-[90px]" />
         <div className="relative flex min-w-0 items-center gap-5">
           <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-[image:var(--brand-grad)] text-2xl font-extrabold text-white shadow-[0_14px_34px_-10px_rgb(76_99_255/0.9)] sm:size-20 sm:text-3xl">

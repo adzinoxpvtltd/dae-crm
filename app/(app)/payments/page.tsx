@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { listClients, listPayments, listUsers } from "@/lib/db";
 import { canViewClient, isManager } from "@/lib/permissions";
 import { dateIST, formatDateTime, formatINR } from "@/lib/utils";
+import { CountText } from "@/components/Motion";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import {
   Badge, Empty, ErrorBanner, PageHeader, Pagination, SortTh, TableWrap, paginate, sortRows,
@@ -97,12 +98,13 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
       <ErrorBanner message={sp.error} />
 
       <section className="card relative mb-6 overflow-hidden p-6 sm:p-7" aria-label="Payments summary">
+        <div aria-hidden className="sheen" />
         <div aria-hidden className="float-slow pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-ok/15 blur-[90px]" />
         <div aria-hidden className="float-slow pointer-events-none absolute -bottom-24 left-1/3 size-64 rounded-full bg-accent-500/20 blur-[90px]" style={{ animationDelay: "-5s" }} />
         <div className="relative grid gap-4 sm:grid-cols-3 xl:grid-cols-[1.3fr_1fr_1fr_1fr] xl:items-center">
           <div className="sm:col-span-3 xl:col-span-1">
             <p className="eyebrow">Received in this view</p>
-            <p className="mt-2 text-4xl font-extrabold leading-none tracking-tight text-strong sm:text-5xl">{formatINR(validTotal)}</p>
+            <p className="mt-2 text-4xl font-extrabold leading-none tracking-tight text-strong sm:text-5xl"><CountText text={formatINR(validTotal)} /></p>
           </div>
           {[
             { k: "Valid payments", v: String(validCount), icon: Receipt, c: "text-accent-400 bg-accent-500/15 ring-accent-500/25" },
@@ -113,7 +115,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
               <span className={`grid size-10 shrink-0 place-items-center rounded-xl ring-1 ${c}`}><Icon className="size-[18px]" aria-hidden /></span>
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{k}</p>
-                <p className="truncate text-lg font-extrabold tracking-tight text-strong">{v}</p>
+                <p className="truncate text-lg font-extrabold tracking-tight text-strong"><CountText text={v} /></p>
               </div>
             </div>
           ))}

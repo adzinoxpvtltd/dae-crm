@@ -1,0 +1,150 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * Animates the number inside a formatted string (any prefix or suffix is kept, e.g. "₹3,40,000" or "74%").
+ * The server renders the final text, so nothing jumps if JavaScript is slow or off.
+ */
+export function CountText({ text, duration = 1300 }: { text: string; duration?: number }) {
+  const m = /^(\D*?)(\d[\d,]*(?:\.\d+)?)([\s\S]*)$/.exec(text);
+  const ref = useRef<HTMLSpanElement>(null);
+  const [shown, setShown] = useState(text);
+
+  useEffect(() => {
+    setShown(text);
+    if (!m || reduced()) return;
+    const [, pre, num, post] = m;
+    const target = Number(num.replace(/,/g, ""));
+    const decimals = num.includes(".") ? num.split(".")[1].length : 0;
+    if (!Number.isFinite(target) || target === 0) return;
+    const fmt = new Intl.NumberFormat("en-IN", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    let raf = 0;
+    let started = false;
+    const run = () => {
+      if (started) return;
+      started = true;
+      const t0 = performance.now();
+      const tick = (now: number) => {
+        const p = Math.min(1, (now - t0) / duration);
+        const eased = p === 1 ? 1 : 1 - Math.pow(2, -10 * p);
+        setShown(`${pre}${fmt.format(target * eased)}${post}`);
+        if (p < 1) raf = requestAnimationFrame(tick);
+      };
+      setShown(`${pre}${fmt.format(0)}${post}`);
+      raf = requestAnimationFrame(tick);
+    };
+    const el = ref.current;
+    const io = el && "IntersectionObserver" in window ? new IntersectionObserver((e) => { if (e[0]?.isIntersecting) { run(); io?.disconnect(); } }, { threshold: 0.2 }) : null;
+    if (io && el) io.observe(el);
+    else run();
+    return () => { io?.disconnect(); cancelAnimationFrame(raf); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, duration]);
+
+  return <span ref={ref}>{shown}</span>;
+}
+
+/** One global pointer listener: cards get --mx/--my so their glow follows the mouse. */
+export function SpotlightEffect() {
+  useEffect(() => {
+    if (reduced() || !window.matchMedia("(pointer: fine)").matches) return;
+    let raf = 0;
+    let last: PointerEvent | null = null;
+    const apply = () => {
+      raf = 0;
+      if (!last) return;
+      const card = (last.target as HTMLElement | null)?.closest?.(".card") as HTMLElement | null;
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      card.style.setProperty("--mx", `${last.clientX - r.left}px`);
+      card.style.setProperty("--my", `${last.clientY - r.top}px`);
+    };
+    const move = (e: PointerEvent) => {
+      last = e;
+      if (!raf) raf = requestAnimationFrame(apply);
+    };
+    document.addEventListener("pointermove", move, { passive: true });
+    return () => { document.removeEventListener("pointermove", move); cancelAnimationFrame(raf); };
+  }, []);
+  return null;
+}
+
+/** Drifting dots joined by lines, reacting to the mouse. Pauses when the tab is hidden. */
+export function ParticleField({ className = "" }: { className?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const still = reduced();
+    let w = 0, h = 0, raf = 0;
+    const mouse = { x: -999, y: -999 };
+    type P = { x: number; y: number; vx: number; vy: number; r: number };
+    let pts: P[] = [];
+
+    const resize = () => {
+      const box = canvas.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      w = box.width; h = box.height;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const n = Math.min(80, Math.round((w * h) / 12000));
+      pts = Array.from({ length: n }, () => ({
+        x: Math.random() * w, y: Math.random() * h,
+        vx: (Math.random() - 0.5) * 0.35, vy: (Math.random() - 0.5) * 0.35, r: Math.random() * 1.6 + 0.6,
+      }));
+    };
+
+    const frame = () => {
+      ctx.clearRect(0, 0, w, h);
+      for (const p of pts) {
+        const dx = p.x - mouse.x, dy = p.y - mouse.y, d2 = dx * dx + dy * dy;
+        if (d2 < 22000) { const f = (1 - d2 / 22000) * 0.6; p.vx += (dx / Math.sqrt(d2 + 1)) * f * 0.05; p.vy += (dy / Math.sqrt(d2 + 1)) * f * 0.05; }
+        p.vx *= 0.995; p.vy *= 0.995;
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < -10) p.x = w + 10;
+        if (p.x > w + 10) p.x = -10;
+        if (p.y < -10) p.y = h + 10;
+        if (p.y > h + 10) p.y = -10;
+      }
+      for (let i = 0; i < pts.length; i++) {
+        for (let j = i + 1; j < pts.length; j++) {
+          const a = pts[i], b = pts[j], dx = a.x - b.x, dy = a.y - b.y, d = dx * dx + dy * dy;
+          if (d < 14400) {
+            ctx.strokeStyle = `rgba(140,160,255,${(1 - d / 14400) * 0.35})`;
+            ctx.lineWidth = 0.8;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+          }
+        }
+      }
+      for (const p of pts) {
+        ctx.fillStyle = "rgba(190,205,255,0.85)";
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+      if (!still && !document.hidden) raf = requestAnimationFrame(frame);
+    };
+
+    const onMove = (e: PointerEvent) => { const b = canvas.getBoundingClientRect(); mouse.x = e.clientX - b.left; mouse.y = e.clientY - b.top; };
+    const onLeave = () => { mouse.x = mouse.y = -999; };
+    const onVis = () => { if (!document.hidden && !still) { cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); } };
+    resize(); frame();
+    window.addEventListener("resize", resize);
+    const host = canvas.parentElement;
+    host?.addEventListener("pointermove", onMove);
+    host?.addEventListener("pointerleave", onLeave);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", resize);
+      host?.removeEventListener("pointermove", onMove);
+      host?.removeEventListener("pointerleave", onLeave);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, []);
+
+  return <canvas ref={ref} aria-hidden className={`pointer-events-none absolute inset-0 size-full ${className}`} />;
+}

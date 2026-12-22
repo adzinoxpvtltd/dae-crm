@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import Script from "next/script";
+import { AuroraBackground } from "@/components/AuroraBackground";
+import { SpotlightEffect } from "@/components/Motion";
 import { RegisterServiceWorker } from "@/components/RegisterServiceWorker";
 import { NoticeFromUrl, ToastProvider } from "@/components/Toast";
 import "./globals.css";
@@ -27,6 +29,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={jakarta.variable} suppressHydrationWarning>
       <body className="min-h-screen antialiased">
         <Script id="theme-init" strategy="beforeInteractive">{themeScript}</Script>
+        <AuroraBackground />
+        <SpotlightEffect />
         <ToastProvider>
           {children}
           <Suspense fallback={null}>

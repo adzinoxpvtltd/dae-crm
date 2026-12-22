@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // The invoice PDF reads these font files at runtime, so they must be bundled with the API routes.
   outputFileTracingIncludes: {
-    "/api/invoice/**/*": ["./assets/fonts/**/*", "./public/brand/dae-lockup.jpg"],
+    "/api/invoice/**/*": ["./assets/fonts/**/*", "./public/brand/dae-mark-clean.png"],
   },
   async headers() {
     return [

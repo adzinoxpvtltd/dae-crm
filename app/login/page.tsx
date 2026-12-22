@@ -3,6 +3,7 @@ import { BarChart3, BellRing, ShieldCheck, Sparkles } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { ActionForm } from "@/components/ActionForm";
 import { Logo } from "@/components/Logo";
+import { ParticleField } from "@/components/Motion";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Field } from "@/components/ui";
 import { loginAction } from "./actions";
@@ -27,6 +28,8 @@ export default async function LoginPage() {
         <div aria-hidden className="float-slow absolute left-1/3 top-1/2 size-80 rounded-full bg-[#22d3ee]/15 blur-[110px]" style={{ animationDelay: "-3s" }} />
         <div aria-hidden className="absolute inset-0 opacity-[0.35] [background-image:linear-gradient(rgb(255_255_255/0.06)_1px,transparent_1px),linear-gradient(90deg,rgb(255_255_255/0.06)_1px,transparent_1px)] [background-size:56px_56px] [mask-image:radial-gradient(ellipse_at_30%_40%,#000,transparent_72%)]" />
 
+        <ParticleField className="opacity-70" />
+
         <div className="relative"><Logo width={96} /></div>
 
         <div className="relative max-w-xl">
@@ -38,8 +41,20 @@ export default async function LoginPage() {
           </h1>
           <p className="mt-5 max-w-md text-base leading-relaxed text-[#aab6d6]">Clients, payments, due dates and reminders for Digital Ads Expert, all in one beautifully simple workspace.</p>
 
-          <div className="relative mt-8 max-w-md">
+          <div className="float-y-slow relative mt-8 max-w-md">
             <div aria-hidden className="absolute -inset-px rounded-3xl bg-gradient-to-br from-white/25 via-white/5 to-[#8b5cf6]/40" />
+            <div aria-hidden className="pointer-events-none absolute -right-3 -top-7 z-10 hidden h-12 w-72 xl:block">
+              {[
+                ["bg-[#3ddba7]", "Payment received", "UPI · just now"],
+                ["bg-[#7dd3fc]", "Reminder approved", "WhatsApp ready to send"],
+                ["bg-[#a78bfa]", "New client added", "Monthly plan started"],
+              ].map(([dot, t, d], i) => (
+                <div key={t} className="absolute right-0 top-0 flex w-64 items-center gap-3 rounded-2xl border border-white/15 bg-[#10183a]/90 px-4 py-2.5 shadow-[0_18px_40px_-12px_rgb(0_0_0/0.7)] backdrop-blur-xl opacity-0" style={{ animation: "notif 12s ease-in-out infinite", animationDelay: `${i * 4}s` }}>
+                  <span className={`size-2.5 shrink-0 rounded-full ${dot} shadow-[0_0_12px_currentColor]`} />
+                  <div className="min-w-0"><p className="text-xs font-bold text-white">{t}</p><p className="text-[11px] text-[#9fb0d6]">{d}</p></div>
+                </div>
+              ))}
+            </div>
             <div className="relative rounded-3xl bg-[#0b1226]/90 p-5 backdrop-blur-xl">
               <div className="flex items-center justify-between text-xs text-[#8b9ab8]">
                 <span className="font-semibold uppercase tracking-[0.12em]">Monthly collection</span>
@@ -52,7 +67,8 @@ export default async function LoginPage() {
                   <linearGradient id="lg-l" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#22d3ee" /><stop offset="1" stopColor="#a78bfa" /></linearGradient>
                 </defs>
                 <path d="M0 58 C40 54 60 40 100 42 S170 20 210 24 S280 6 320 8 L320 70 L0 70Z" fill="url(#lg-a)" />
-                <path d="M0 58 C40 54 60 40 100 42 S170 20 210 24 S280 6 320 8" fill="none" stroke="url(#lg-l)" strokeWidth="2.5" strokeLinecap="round" />
+                <path d="M0 58 C40 54 60 40 100 42 S170 20 210 24 S280 6 320 8" fill="none" stroke="url(#lg-l)" strokeWidth="2.5" strokeLinecap="round" pathLength="1" strokeDasharray="1" style={{ animation: "loop-draw 6s ease-in-out infinite" }} />
+                <circle r="4" fill="#fff" style={{ offsetPath: "path('M0 58 C40 54 60 40 100 42 S170 20 210 24 S280 6 320 8')", animation: "dot-run 6s ease-in-out infinite" } as React.CSSProperties} />
               </svg>
               <div className="mt-3 flex gap-2">
                 {["UPI", "Bank", "Cash"].map((t) => (

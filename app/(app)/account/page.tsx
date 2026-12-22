@@ -14,6 +14,7 @@ export default async function AccountPage() {
     <>
       <PageHeader title="My account" subtitle="Your profile and sign-in security" />
       <section className="card relative mb-6 flex max-w-2xl flex-wrap items-center gap-5 overflow-hidden p-6 sm:p-7">
+        <div aria-hidden className="sheen" />
         <div aria-hidden className="float-slow pointer-events-none absolute -right-16 -top-20 size-60 rounded-full bg-accent-500/25 blur-[80px]" />
         <span className="relative grid size-16 shrink-0 place-items-center rounded-2xl bg-[image:var(--brand-grad)] text-2xl font-extrabold text-white shadow-[0_14px_34px_-10px_rgb(76_99_255/0.9)]">
           {user.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}

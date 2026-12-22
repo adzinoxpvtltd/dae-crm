@@ -55,6 +55,7 @@ export function AreaChart({ data, title }: { data: Point[]; title: string }) {
             <text x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--muted)">{d.label}</text>
           </g>
         ))}
+        <circle cx={x(shown)} cy={y(data[shown].value)} r="6" fill="none" stroke="var(--accent-400)" strokeWidth="2" pointerEvents="none" style={{ transformBox: "fill-box", transformOrigin: "center", animation: "ping-ring 2s cubic-bezier(0,0,0.2,1) infinite" }} />
         <g pointerEvents="none">
           <text x={Math.min(Math.max(x(shown), 70), W - 70)} y={y(data[shown].value) - 12} textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--strong)">
             {formatINRCompact(data[shown].value)}
@@ -73,7 +74,7 @@ export function Donut({ data, title }: { data: Slice[]; title: string }) {
   let offset = 0;
   return (
     <div className="flex flex-wrap items-center gap-6">
-      <svg viewBox="0 0 120 120" className="size-36 shrink-0" role="img" aria-label={`${title}: ${data.map((d) => `${d.label} ${formatINR(d.value)}`).join(", ")}`}>
+      <svg viewBox="0 0 120 120" className="size-36 shrink-0 [animation:donut-in_1.1s_cubic-bezier(0.22,1,0.36,1)_both]" role="img" aria-label={`${title}: ${data.map((d) => `${d.label} ${formatINR(d.value)}`).join(", ")}`}>
         <circle cx="60" cy="60" r={R} fill="none" stroke="var(--ink-700)" strokeWidth="12" />
         {total > 0 && data.map((d) => {
           const len = (d.value / total) * C;
@@ -129,8 +130,8 @@ export function GroupedBars({ data, title }: { data: Pair[]; title: string }) {
               <rect x={slot * i} y={0} width={slot} height={H} fill={i === shown ? "var(--accent-500)" : "transparent"} opacity={i === shown ? 0.08 : 1}
                 tabIndex={0} onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)} onFocus={() => setActive(i)} onBlur={() => setActive(null)}
                 aria-label={`${d.label}: expected ${formatINR(d.expected)}, received ${formatINR(d.received)}`} />
-              <rect x={cx - bw - 2} y={H - padB - h(d.expected)} width={bw} height={Math.max(2, h(d.expected))} rx="4" fill="var(--muted)" opacity="0.45" pointerEvents="none" />
-              <rect x={cx + 2} y={H - padB - h(d.received)} width={bw} height={Math.max(2, h(d.received))} rx="4" fill="url(#bar-g)" pointerEvents="none" />
+              <rect x={cx - bw - 2} y={H - padB - h(d.expected)} width={bw} height={Math.max(2, h(d.expected))} rx="4" fill="var(--muted)" opacity="0.45" pointerEvents="none" style={{ transformBox: "fill-box", transformOrigin: "50% 100%", animation: `bar-in 0.9s cubic-bezier(0.22,1,0.36,1) ${i * 60}ms both` }} />
+              <rect x={cx + 2} y={H - padB - h(d.received)} width={bw} height={Math.max(2, h(d.received))} rx="4" fill="url(#bar-g)" pointerEvents="none" style={{ transformBox: "fill-box", transformOrigin: "50% 100%", animation: `bar-in 0.9s cubic-bezier(0.22,1,0.36,1) ${i * 60 + 120}ms both` }} />
               <text x={cx} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--muted)">{d.label}</text>
             </g>
           );

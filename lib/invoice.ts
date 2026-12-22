@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import QRCode from "qrcode";
 import fontkit from "@pdf-lib/fontkit";
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import type { ClientSummary } from "./finance";
 import { rateFor } from "./finance";
 import { gstBreakup } from "./gst";
@@ -46,7 +46,7 @@ function fontBytes(): Record<string, Buffer> {
 
 let logoCache: Buffer | null = null;
 function logoBytes(): Buffer {
-  if (!logoCache) logoCache = fs.readFileSync(path.join(process.cwd(), "public", "brand", "dae-lockup.jpg"));
+  if (!logoCache) logoCache = fs.readFileSync(path.join(process.cwd(), "public", "brand", "dae-mark-clean.png"));
   return logoCache;
 }
 
@@ -90,20 +90,43 @@ interface InvoiceLayout {
   footer: string;
 }
 
-const NAVY = rgb(0.04, 0.07, 0.12);
-const ACCENT = rgb(0.25, 0.36, 0.96);
+const NAVY = rgb(0.03, 0.05, 0.12);
+const INDIGO = rgb(0.1, 0.12, 0.38);
+const ACCENT = rgb(0.29, 0.38, 0.96);
 const ACCENT_SOFT = rgb(0.93, 0.95, 1);
 const INK = rgb(0.07, 0.1, 0.18);
 const MUTED = rgb(0.4, 0.45, 0.55);
-const LINE = rgb(0.85, 0.87, 0.9);
-const ZEBRA = rgb(0.965, 0.97, 0.98);
-const HEADER_TEXT = rgb(0.72, 0.78, 0.88);
+const LINE = rgb(0.87, 0.89, 0.93);
+const ZEBRA = rgb(0.97, 0.975, 0.99);
+const HEADER_TEXT = rgb(0.74, 0.8, 0.92);
+const BRAND_STOPS: [number, number, number][] = [[0.13, 0.83, 0.93], [0.29, 0.38, 0.96], [0.55, 0.36, 0.96]];
+
+const mix = (a: [number, number, number], b: [number, number, number], t: number) =>
+  rgb(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
+
+/** Horizontal gradient drawn as thin strips (PDF has no simple gradient in pdf-lib). */
+function gradientRect(page: PDFPage, x: number, y: number, w: number, h: number, stops: [number, number, number][], steps = 48) {
+  const seg = stops.length - 1;
+  const sw = w / steps;
+  for (let i = 0; i < steps; i++) {
+    const t = (i / (steps - 1)) * seg;
+    const k = Math.min(seg - 1, Math.floor(t));
+    page.drawRectangle({ x: x + i * sw, y, width: sw + 0.6, height: h, color: mix(stops[k], stops[k + 1], t - k) });
+  }
+}
+
+/** Rounded rectangle. (x, y) is the bottom-left corner like drawRectangle. */
+function roundRect(page: PDFPage, x: number, y: number, w: number, h: number, r: number, opts: { color?: ReturnType<typeof rgb>; border?: ReturnType<typeof rgb>; borderWidth?: number }) {
+  const rr = Math.min(r, w / 2, h / 2);
+  const d = `M ${rr},0 H ${w - rr} A ${rr},${rr} 0 0 1 ${w},${rr} V ${h - rr} A ${rr},${rr} 0 0 1 ${w - rr},${h} H ${rr} A ${rr},${rr} 0 0 1 0,${h - rr} V ${rr} A ${rr},${rr} 0 0 1 ${rr},0 Z`;
+  page.drawSvgPath(d, { x, y: y + h, color: opts.color, borderColor: opts.border, borderWidth: opts.borderWidth ?? 0 });
+}
 
 async function drawQr(page: PDFPage, text: string, x: number, y: number, size: number) {
   const qr = QRCode.create(text, { errorCorrectionLevel: "M" });
   const n = qr.modules.size;
   const cell = size / n;
-  page.drawRectangle({ x: x - 6, y: y - 6, width: size + 12, height: size + 12, color: rgb(1, 1, 1), borderColor: LINE, borderWidth: 0.8 });
+  roundRect(page, x - 7, y - 7, size + 14, size + 14, 8, { color: rgb(1, 1, 1), border: LINE, borderWidth: 0.8 });
   for (let r = 0; r < n; r++) {
     for (let c = 0; c < n; c++) {
       if (qr.modules.get(r, c)) {
@@ -178,89 +201,114 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
     return lines;
   };
 
-  // Header band with the brand logo on a light tile
-  page.drawRectangle({ x: 0, y: H - 108, width: 595, height: 108, color: NAVY });
-  page.drawRectangle({ x: 0, y: H - 112, width: 595, height: 4, color: ACCENT });
-  const logoH = 70;
-  const logoW = (logoH * 1065) / 540;
-  const logoX = left;
-  const logoY = H - 93;
+  // Header: deep gradient band, transparent brand mark, brand-gradient edge
+  gradientRect(page, 0, H - 128, 595, 128, [[0.03, 0.05, 0.12], [0.07, 0.09, 0.28], [0.13, 0.1, 0.36]], 32);
+  gradientRect(page, 0, H - 132, 595, 4, BRAND_STOPS, 60);
+  const markW = 92;
+  const markH = (markW * 186) / 578;
   try {
-    const logo = await doc.embedJpg(logoBytes());
-    page.drawImage(logo, { x: logoX, y: logoY, width: logoW, height: logoH });
+    const mark = await doc.embedPng(logoBytes());
+    page.drawImage(mark, { x: left, y: H - 56, width: markW, height: markH });
   } catch {
     /* the logo file is missing: the business name below still identifies the invoice */
   }
-  const textX = logoX + logoW + 16;
-  text(st.businessName.toUpperCase(), textX, H - 52, 14, true, rgb(1, 1, 1), 190);
-  layout.headerLines.slice(0, 2).forEach((line, i) => text(line, textX, H - 68 - i * 13, 9, false, HEADER_TEXT, 190));
-  textRight(layout.title, H - 44, 9, true, rgb(0.62, 0.7, 1), right, 190);
-  textRight(layout.number, H - 62, 13, true, rgb(1, 1, 1), right, 190);
-  let my = H - 78;
+  text(st.businessName.toUpperCase(), left, H - 84, 13, true, rgb(1, 1, 1), 250);
+  layout.headerLines.slice(0, 2).forEach((line, i) => text(line, left, H - 99 - i * 12, 9, false, HEADER_TEXT, 250));
+  roundRect(page, right - 190, H - 52, 190, 22, 11, { color: rgb(1, 1, 1), border: rgb(1, 1, 1) });
+  const pill = fit(layout.title, true, 8.5, 172);
+  draw(pill.t, right - 95 - measure(pill.t, pill.sz, true, f) / 2, H - 45, pill.sz, true, ACCENT);
+  textRight(layout.number, H - 78, 15, true, rgb(1, 1, 1), right, 250);
+  let my = H - 96;
   for (const [k, v] of layout.meta) {
-    textRight(`${k}: ${v}`, my, 9, false, HEADER_TEXT, right, 190);
+    textRight(`${k}: ${v}`, my, 9, false, HEADER_TEXT, right, 220);
     my -= 12;
   }
 
-  // Bill to
-  let y = H - 150;
-  text("BILL TO", left, y, 8, true, MUTED);
-  y -= 16;
+  // Two cards: billed to / details
+  const cardTop = H - 158;
+  const gap = 14;
+  const cw = (right - left - gap) / 2;
+  const billH = 48 + (layout.billTo.length - 1) * 13 + 17;
+  const detH = 46 + layout.details.length * 15;
+  const ch = Math.max(billH, detH, 86);
+  roundRect(page, left, cardTop - ch, cw, ch, 10, { color: ZEBRA, border: LINE, borderWidth: 0.7 });
+  roundRect(page, left + cw + gap, cardTop - ch, cw, ch, 10, { color: ZEBRA, border: LINE, borderWidth: 0.7 });
+  page.drawRectangle({ x: left + 14, y: cardTop - 10, width: 18, height: 2, color: ACCENT });
+  page.drawRectangle({ x: left + cw + gap + 14, y: cardTop - 10, width: 18, height: 2, color: ACCENT });
+  text("BILLED TO", left + 14, cardTop - 26, 8, true, MUTED);
+  let by = cardTop - 46;
   layout.billTo.forEach((l, i) => {
-    text(l, left, y, i === 0 ? 13 : 10, i === 0, i === 0 ? INK : MUTED);
-    y -= i === 0 ? 17 : 13;
+    text(l, left + 14, by, i === 0 ? 13 : 9.5, i === 0, i === 0 ? INK : MUTED, cw - 28);
+    by -= i === 0 ? 18 : 13;
   });
-
-  // Line items
-  y -= 14;
-  page.drawRectangle({ x: left, y: y - 8, width: right - left, height: 24, color: NAVY });
-  text("DESCRIPTION", left + 12, y, 8, true, rgb(1, 1, 1));
-  textRight("AMOUNT", y, 8, true, rgb(1, 1, 1), right - 12);
-  y -= 30;
-  layout.lines.forEach((line, i) => {
-    if (i % 2 === 0) page.drawRectangle({ x: left, y: y - 9, width: right - left, height: 26, color: ZEBRA });
-    const amountText = money(line.amount);
-    textRight(amountText, y, 10, true, INK, right - 12, 160);
-    text(line.description, left + 12, y, 10, false, INK, right - left - 24 - measure(amountText, 10, true, f) - 16);
-    y -= 28;
-  });
-
-  // Details
   if (layout.details.length) {
-    y -= 8;
-    text("DETAILS", left, y, 8, true, MUTED);
-    page.drawLine({ start: { x: left + 48, y: y + 3 }, end: { x: right, y: y + 3 }, thickness: 0.5, color: LINE });
-    y -= 17;
+    const dx = left + cw + gap + 14;
+    text("DETAILS", dx, cardTop - 26, 8, true, MUTED);
+    let dy = cardTop - 44;
     for (const [k, v] of layout.details) {
-      text(k, left, y, 10, false, MUTED, 140);
-      text(v, left + 150, y, 10, true, INK, right - left - 150);
-      y -= 16;
+      text(k, dx, dy, 8.5, false, MUTED, 92);
+      text(v, dx + 98, dy, 9, true, INK, cw - 28 - 98);
+      dy -= 15;
     }
   }
 
-  // Totals
-  y -= 10;
-  layout.totals.forEach(([k, v], i) => {
-    const last = i === layout.totals.length - 1;
-    const beforeLast = i === layout.totals.length - 2;
-    if (last) {
-      page.drawRectangle({ x: right - 250, y: y - 10, width: 250, height: 30, color: ACCENT_SOFT, borderColor: ACCENT, borderWidth: 1 });
-    }
-    text(k, right - 240, y, last ? 11 : 10, last, INK, 130);
-    textRight(v, y, last ? 13 : 10, true, INK, right - 10, 120);
-    // The highlighted last row needs extra room so its box does not cover the row above.
-    y -= last ? 34 : beforeLast ? 32 : 19;
+  // Line items
+  let y = cardTop - ch - 30;
+  roundRect(page, left, y - 9, right - left, 26, 8, { color: NAVY });
+  text("DESCRIPTION", left + 14, y, 8, true, rgb(1, 1, 1));
+  textRight("AMOUNT", y, 8, true, rgb(1, 1, 1), right - 14);
+  y -= 32;
+  layout.lines.forEach((line, i) => {
+    if (i % 2 === 0) roundRect(page, left, y - 10, right - left, 28, 6, { color: ZEBRA });
+    const amountText = money(line.amount);
+    textRight(amountText, y, 10.5, true, INK, right - 14, 160);
+    text(line.description, left + 14, y, 10, false, INK, right - left - 28 - measure(amountText, 10.5, true, f) - 16);
+    y -= 30;
   });
+
+  // Totals card
+  y -= 6;
+  const isMain = (k: string) => /^(Amount received|Amount due now|Next amount due)$/.test(k);
+  const isStatus = (k: string) => /status$/i.test(k);
+  const heights = layout.totals.map(([k]) => (isMain(k) ? 40 : isStatus(k) ? 34 : 19));
+  const tw = 270;
+  const tx = right - tw;
+  const th = heights.reduce((a, b) => a + b, 0) + 8;
+  roundRect(page, tx, y - th + 12, tw, th, 10, { color: rgb(1, 1, 1), border: LINE, borderWidth: 0.8 });
+  let ty = y;
+  layout.totals.forEach(([k, v], i) => {
+    const h = heights[i];
+    if (isMain(k)) {
+      gradientRect(page, tx + 8, ty - 22, tw - 16, 34, [[0.07, 0.09, 0.28], [0.29, 0.38, 0.96], [0.55, 0.36, 0.96]], 32);
+      text(k, tx + 20, ty - 7, 10, true, rgb(1, 1, 1), 120);
+      textRight(v, ty - 8, 14, true, rgb(1, 1, 1), right - 20, 130);
+    } else if (isStatus(k)) {
+      const good = v === "PAID";
+      const bad = v === "VOID";
+      const col = bad ? rgb(0.8, 0.15, 0.15) : good ? rgb(0.05, 0.58, 0.4) : rgb(0.8, 0.5, 0.05);
+      const bg = bad ? rgb(1, 0.93, 0.93) : good ? rgb(0.9, 0.98, 0.94) : rgb(1, 0.96, 0.88);
+      text(k, tx + 16, ty - 8, 9, false, MUTED, 110);
+      const w = measure(v, 9, true, f) + 24;
+      roundRect(page, right - 14 - w, ty - 14, w, 20, 10, { color: bg, border: col, borderWidth: 0.8 });
+      draw(v, right - 14 - w + 12, ty - 8, 9, true, col);
+    } else {
+      text(k, tx + 16, ty - 2, 9.5, false, MUTED, 130);
+      textRight(v, ty - 2, 10, true, INK, right - 16, 120);
+    }
+    ty -= h;
+  });
+  y = ty - 14;
 
   if (layout.stamp) {
     const [r, g, b] = layout.stamp.color;
-    text(layout.stamp.text, left, y + 6, 24, true, rgb(r, g, b));
+    page.drawText(layout.stamp.text, { x: left + 20, y: y + th - 20, size: 46, font: f.bold, color: rgb(r, g, b), opacity: 0.22, rotate: degrees(12) });
   }
 
   // Pay by UPI box
   if (layout.pay) {
     const boxY = 118;
-    page.drawRectangle({ x: left, y: boxY, width: right - left, height: 116, color: ZEBRA, borderColor: LINE, borderWidth: 0.8 });
+    roundRect(page, left, boxY, right - left, 116, 12, { color: ZEBRA, border: LINE, borderWidth: 0.8 });
+    page.drawRectangle({ x: left, y: boxY + 18, width: 3, height: 80, color: ACCENT });
     text("PAY BY UPI", left + 16, boxY + 94, 9, true, MUTED);
     text(layout.pay.upiId, left + 16, boxY + 72, 15, true, INK, 330);
     text(`Amount: ${money(layout.pay.amount)}`, left + 16, boxY + 52, 10, false, INK, 330);
@@ -271,29 +319,30 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
   }
 
   // Refund policy (printed on every invoice and receipt)
-  page.drawRectangle({ x: left, y: 76, width: right - left, height: 28, color: ACCENT_SOFT, borderColor: LINE, borderWidth: 0.6 });
+  roundRect(page, left, 76, right - left, 28, 8, { color: ACCENT_SOFT, border: LINE, borderWidth: 0.6 });
   text("REFUND POLICY", left + 12, 86, 8, true, ACCENT);
   text(st.refundPolicy, left + 100, 86, 10, true, INK, 230);
   textRight("Terms and monthly work timeline: see page 2", 86, 8, false, MUTED, right - 12, 190);
 
   // Footer
-  page.drawLine({ start: { x: left, y: 66 }, end: { x: right, y: 66 }, thickness: 0.6, color: LINE });
+  gradientRect(page, left, 65, right - left, 1.5, BRAND_STOPS, 48);
   text(layout.footer, left, 50, 9, false, MUTED, right - left);
   text("This is a computer generated document and needs no signature.", left, 37, 8, false, MUTED);
   textRight("Page 1 of 2", 50, 8, false, MUTED);
 
   // ---- Page 2: service terms and the monthly work timeline
   page = doc.addPage([595, 842]);
-  page.drawRectangle({ x: 0, y: H - 70, width: 595, height: 70, color: NAVY });
-  page.drawRectangle({ x: 0, y: H - 74, width: 595, height: 4, color: ACCENT });
+  gradientRect(page, 0, H - 70, 595, 70, [[0.03, 0.05, 0.12], [0.07, 0.09, 0.28], [0.13, 0.1, 0.36]], 32);
+  gradientRect(page, 0, H - 74, 595, 4, BRAND_STOPS, 60);
   text(st.businessName.toUpperCase(), left, H - 34, 14, true, rgb(1, 1, 1), 300);
   text(`Terms for ${layout.number}`, left, H - 52, 9, false, HEADER_TEXT, 300);
   textRight("SERVICE TERMS & MONTHLY WORK TIMELINE", H - 34, 9, true, rgb(0.62, 0.7, 1), right, 230);
 
   let y2 = H - 108;
   const section = (title: string) => {
-    text(title, left, y2, 9, true, ACCENT);
-    y2 -= 6;
+    page.drawRectangle({ x: left, y: y2 - 3, width: 3, height: 13, color: ACCENT });
+    text(title, left + 10, y2, 9.5, true, INK);
+    y2 -= 8;
     page.drawLine({ start: { x: left, y: y2 }, end: { x: right, y: y2 }, thickness: 0.6, color: LINE });
     y2 -= 14;
   };
@@ -302,7 +351,7 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
   st.timeline.forEach((row, i) => {
     const lines = wrap(row.work, false, 9, right - left - 112);
     const h = lines.length * 12 + 10;
-    if (i % 2 === 0) page.drawRectangle({ x: left, y: y2 - h + 4, width: right - left, height: h, color: ZEBRA });
+    if (i % 2 === 0) roundRect(page, left, y2 - h + 4, right - left, h, 6, { color: ZEBRA });
     text(row.when, left + 10, y2 - 8, 9, true, INK, 80);
     lines.forEach((l, k) => draw(l, left + 100, y2 - 8 - k * 12, 9, false, INK));
     y2 -= h;
@@ -327,7 +376,7 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
     y2 -= lines.length * 12 + 6;
   });
 
-  page.drawLine({ start: { x: left, y: 66 }, end: { x: right, y: 66 }, thickness: 0.6, color: LINE });
+  gradientRect(page, left, 65, right - left, 1.5, BRAND_STOPS, 48);
   text("These terms apply to the payment on this invoice. Please contact us if anything is unclear.", left, 50, 9, false, MUTED, right - left - 70);
   textRight("Page 2 of 2", 50, 8, false, MUTED);
 
@@ -419,7 +468,7 @@ export async function dueInvoicePdf(opts: { client: Client; summary: ClientSumma
     }],
     details: [
       ["Setup date & time", formatDateTime(c.setupAt)],
-      ["Billing", s.monthly ? `Monthly, due on day ${Number(c.dueDate.slice(8, 10))} of each month` : "One-time"],
+      ["Billing", s.monthly ? `Monthly, day ${Number(c.dueDate.slice(8, 10))} of each month` : "One-time"],
       ["Billed so far", money(s.total)],
       ["Received so far", money(s.received)],
     ],
