@@ -6,6 +6,10 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/invoice/**/*": ["./assets/fonts/**/*", "./public/brand/dae-mark-clean.png"],
   },
+  // Real client data used for local preview must never be bundled into a serverless function.
+  outputFileTracingExcludes: {
+    "/*": ["./local-data/**/*", "./samples/**/*"],
+  },
   async headers() {
     return [
       {
@@ -23,6 +27,7 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
         ],
       },
     ];

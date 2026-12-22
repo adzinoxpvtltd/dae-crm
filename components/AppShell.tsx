@@ -46,6 +46,8 @@ export function AppShell({
 }) {
   const [more, setMore] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const moreBtn = useRef<HTMLButtonElement>(null);
+  const sheet = useRef<HTMLElement>(null);
   const path = usePathname();
   const searchRef = useRef<HTMLInputElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -73,6 +75,27 @@ export function AppShell({
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
   }, [place]);
+
+  // Mobile menu behaves like a real modal: focus moves in, Tab stays inside, Escape closes, focus returns to "More".
+  useEffect(() => {
+    if (!more) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const focusables = () => Array.from(sheet.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])') ?? []);
+    focusables()[0]?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setMore(false); return; }
+      if (e.key !== "Tab") return;
+      const f = focusables();
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKey);
+    const trigger = moreBtn.current;
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prev; trigger?.focus(); };
+  }, [more]);
 
   // Press "/" anywhere to jump to search.
   useEffect(() => {
@@ -115,7 +138,7 @@ export function AppShell({
       if (!g.length) return null;
       return (
         <div key={title} className="mb-5">
-          <p className="sb-label mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-muted/70">{title}</p>
+          <p className="sb-label mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-muted">{title}</p>
           <div className="sb-rule mx-3 mb-2 hidden h-px bg-line-soft" />
           <div className="space-y-1">{g.map((n) => link(n, onNavigate, glide))}</div>
         </div>
@@ -220,7 +243,7 @@ export function AppShell({
             </Link>
           );
         })}
-        <button type="button" onClick={() => setMore(true)} aria-label="More menu"
+        <button ref={moreBtn} type="button" onClick={() => setMore(true)} aria-label="More menu" aria-haspopup="dialog" aria-expanded={more}
           className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted active:scale-95">
           <MoreHorizontal className="size-5" aria-hidden />More
         </button>
@@ -228,8 +251,8 @@ export function AppShell({
 
       {more && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <button type="button" aria-label="Close menu" className="absolute inset-0 bg-black/60 backdrop-blur-sm [animation:fade-in_0.2s_both]" onClick={() => setMore(false)} />
-          <aside className="sheet-enter absolute inset-x-3 bottom-3 max-h-[88vh] overflow-y-auto rounded-3xl border border-line-soft bg-[var(--glass-strong)] pb-1 backdrop-blur-2xl">
+          <button type="button" tabIndex={-1} aria-hidden className="absolute inset-0 bg-black/60 backdrop-blur-sm [animation:fade-in_0.2s_both]" onClick={() => setMore(false)} />
+          <aside ref={sheet} className="sheet-enter absolute inset-x-3 bottom-3 max-h-[88vh] overflow-y-auto rounded-3xl border border-line-soft bg-[var(--glass-strong)] pb-1 backdrop-blur-2xl">
             <div className="flex items-center justify-between px-5 pt-4">
               <Logo />
               <button type="button" aria-label="Close menu" onClick={() => setMore(false)} className="btn-ghost size-10 p-0"><X className="size-5" /></button>

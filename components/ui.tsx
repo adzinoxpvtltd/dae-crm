@@ -4,7 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import type { PaymentState } from "@/lib/finance";
 import { daysUntil } from "@/lib/utils";
 import { FieldError } from "./ActionForm";
-import { CountText } from "./Motion";
+import { CountText, TickerBar } from "./Motion";
 
 export function PageHeader({
   title,
@@ -170,7 +170,7 @@ export function TableWrap({ children }: { children: React.ReactNode }) {
   return (
     <div className="card overflow-hidden p-0">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] divide-y divide-line-soft">{children}</table>
+        <table className="rows-in w-full min-w-[640px] divide-y divide-line-soft">{children}</table>
       </div>
     </div>
   );
@@ -285,9 +285,10 @@ export function Ticker({ items }: { items: { tone: "ok" | "warn" | "bad" | "info
       </span>
     ));
   return (
-    <div className="ticker mb-6" role="marquee" aria-label="Live activity">
-      <div className="ticker-track">{row("a")}{row("b")}</div>
-    </div>
+    <TickerBar>
+      {row("a")}
+      <span className="ticker-dup contents" aria-hidden>{row("b")}</span>
+    </TickerBar>
   );
 }
 

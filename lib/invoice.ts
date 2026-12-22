@@ -10,7 +10,7 @@ import { rateFor } from "./finance";
 import { gstBreakup } from "./gst";
 import { allTerms, type Settings } from "./settings-core";
 import type { Client, Payment } from "./types";
-import { formatDate, formatDateTime, todayIST } from "./utils";
+import { formatDate, formatDateTime, serviceName, todayIST } from "./utils";
 
 /**
  * PDF invoices, in English. All text uses the standard PDF font Helvetica (always renders correctly,
@@ -25,8 +25,10 @@ const money = (n: number) =>
 const DEVANAGARI = /[ऀ-ॿ‌‍]/;
 
 /** Helvetica only covers Latin-1: anything else becomes "?" (and the rupee sign becomes "Rs."). */
+const PUNCT: Record<string, string> = { "\u2018": "'", "\u2019": "'", "\u201C": '"', "\u201D": '"', "\u2013": "-", "\u2014": "-", "\u2026": "...", "\u2022": "-", "\u20AC": "EUR" };
 function latinSafe(ch: string): string {
   if (ch === "₹") return "Rs.";
+  if (PUNCT[ch]) return PUNCT[ch];
   const code = ch.codePointAt(0) ?? 0;
   return (code >= 32 && code <= 126) || (code >= 160 && code <= 255) ? ch : "?";
 }
@@ -165,8 +167,9 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
     let sz = size;
     while (sz > size * 0.7 && measure(t, sz, bold, f) > maxWidth) sz -= 0.5;
     if (measure(t, sz, bold, f) > maxWidth) {
-      while (t.length > 1 && measure(`${t}...`, sz, bold, f) > maxWidth) t = t.slice(0, -1);
-      t = `${t}...`;
+      const chars = Array.from(t);
+      while (chars.length > 1 && measure(`${chars.join("")}...`, sz, bold, f) > maxWidth) chars.pop();
+      t = `${chars.join("")}...`;
     }
     return { t, sz };
   };
@@ -189,7 +192,17 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
   const wrap = (raw: string, bold: boolean, size: number, maxWidth: number): string[] => {
     const lines: string[] = [];
     let cur = "";
+    const pieces: string[] = [];
     for (const w of clean(raw).split(" ").filter(Boolean)) {
+      if (measure(w, size, bold, f) <= maxWidth) { pieces.push(w); continue; }
+      let chunk = "";
+      for (const ch of Array.from(w)) {
+        if (chunk && measure(chunk + ch, size, bold, f) > maxWidth) { pieces.push(chunk); chunk = ""; }
+        chunk += ch;
+      }
+      if (chunk) pieces.push(chunk);
+    }
+    for (const w of pieces) {
       const next = cur ? `${cur} ${w}` : w;
       if (!cur || measure(next, size, bold, f) <= maxWidth) cur = next;
       else {
@@ -259,11 +272,14 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
   textRight("AMOUNT", y, 8, true, rgb(1, 1, 1), right - 14);
   y -= 32;
   layout.lines.forEach((line, i) => {
-    if (i % 2 === 0) roundRect(page, left, y - 10, right - left, 28, 6, { color: ZEBRA });
     const amountText = money(line.amount);
+    const descW = right - left - 28 - measure(amountText, 10.5, true, f) - 16;
+    const dl = wrap(line.description, false, 10, descW).slice(0, 2);
+    const rowH = dl.length > 1 ? 40 : 28;
+    if (i % 2 === 0) roundRect(page, left, y - rowH + 18, right - left, rowH, 6, { color: ZEBRA });
     textRight(amountText, y, 10.5, true, INK, right - 14, 160);
-    text(line.description, left + 14, y, 10, false, INK, right - left - 28 - measure(amountText, 10.5, true, f) - 16);
-    y -= 30;
+    dl.forEach((l, k) => draw(l, left + 14, y - k * 12, 10, false, INK));
+    y -= dl.length > 1 ? 42 : 30;
   });
 
   // Totals card
@@ -321,25 +337,36 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
   // Refund policy (printed on every invoice and receipt)
   roundRect(page, left, 76, right - left, 28, 8, { color: ACCENT_SOFT, border: LINE, borderWidth: 0.6 });
   text("REFUND POLICY", left + 12, 86, 8, true, ACCENT);
-  text(st.refundPolicy, left + 100, 86, 10, true, INK, 230);
-  textRight("Terms and monthly work timeline: see page 2", 86, 8, false, MUTED, right - 12, 190);
+  const rp = wrap(st.refundPolicy, true, 9, 236).slice(0, 2);
+  rp.forEach((l, k) => draw(l, left + 100, (rp.length > 1 ? 91 : 86) - k * 11, 9, true, INK));
+  textRight("Terms and monthly plan schedule: see page 2", 86, 8, false, MUTED, right - 12, 190);
 
   // Footer
   gradientRect(page, left, 65, right - left, 1.5, BRAND_STOPS, 48);
   text(layout.footer, left, 50, 9, false, MUTED, right - left);
   text("This is a computer generated document and needs no signature.", left, 37, 8, false, MUTED);
-  textRight("Page 1 of 2", 50, 8, false, MUTED);
 
-  // ---- Page 2: service terms and the monthly work timeline
+  // ---- Page 2 (and following pages if the terms are long): terms and the monthly plan schedule
   page = doc.addPage([595, 842]);
   gradientRect(page, 0, H - 70, 595, 70, [[0.03, 0.05, 0.12], [0.07, 0.09, 0.28], [0.13, 0.1, 0.36]], 32);
   gradientRect(page, 0, H - 74, 595, 4, BRAND_STOPS, 60);
   text(st.businessName.toUpperCase(), left, H - 34, 14, true, rgb(1, 1, 1), 300);
   text(`Terms for ${layout.number}`, left, H - 52, 9, false, HEADER_TEXT, 300);
-  textRight("SERVICE TERMS & MONTHLY WORK TIMELINE", H - 34, 9, true, rgb(0.62, 0.7, 1), right, 230);
+  textRight("TERMS & MONTHLY PLAN SCHEDULE", H - 34, 9, true, rgb(0.62, 0.7, 1), right, 230);
 
   let y2 = H - 108;
+  /** Starts a continuation page when the next block would run into the footer. */
+  const ensure = (h: number) => {
+    if (y2 - h >= 84) return;
+    gradientRect(page, left, 65, right - left, 1.5, BRAND_STOPS, 48);
+    page = doc.addPage([595, 842]);
+    gradientRect(page, 0, H - 44, 595, 44, [[0.03, 0.05, 0.12], [0.07, 0.09, 0.28], [0.13, 0.1, 0.36]], 32);
+    gradientRect(page, 0, H - 48, 595, 4, BRAND_STOPS, 60);
+    text(`${st.businessName.toUpperCase()}  |  Terms for ${layout.number} (continued)`, left, H - 28, 10, true, rgb(1, 1, 1), right - left);
+    y2 = H - 84;
+  };
   const section = (title: string) => {
+    ensure(48);
     page.drawRectangle({ x: left, y: y2 - 3, width: 3, height: 13, color: ACCENT });
     text(title, left + 10, y2, 9.5, true, INK);
     y2 -= 8;
@@ -347,10 +374,11 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
     y2 -= 14;
   };
 
-  section("MONTHLY WORK TIMELINE (a month starts on the payment date)");
+  section("MONTHLY PLAN SCHEDULE (a month starts on the payment date)");
   st.timeline.forEach((row, i) => {
     const lines = wrap(row.work, false, 9, right - left - 112);
     const h = lines.length * 12 + 10;
+    ensure(h);
     if (i % 2 === 0) roundRect(page, left, y2 - h + 4, right - left, h, 6, { color: ZEBRA });
     text(row.when, left + 10, y2 - 8, 9, true, INK, 80);
     lines.forEach((l, k) => draw(l, left + 100, y2 - 8 - k * 12, 9, false, INK));
@@ -361,6 +389,7 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
   section("WHAT HAPPENS AFTER YOU PAY");
   st.afterPayment.forEach((item, i) => {
     const lines = wrap(item, false, 9, right - left - 24);
+    ensure(lines.length * 12 + 6);
     text(`${i + 1}.`, left + 4, y2, 9, true, ACCENT, 16);
     lines.forEach((l, k) => draw(l, left + 24, y2 - k * 12, 9, false, INK));
     y2 -= lines.length * 12 + 6;
@@ -371,6 +400,7 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
   allTerms(st).forEach((item) => {
     const strong = item.startsWith("Refund policy");
     const lines = wrap(item, strong, 9, right - left - 24);
+    ensure(lines.length * 12 + 6);
     draw("-", left + 8, y2, 9, true, ACCENT);
     lines.forEach((l, k) => draw(l, left + 24, y2 - k * 12, 9, strong, INK));
     y2 -= lines.length * 12 + 6;
@@ -378,7 +408,13 @@ async function render(layout: InvoiceLayout, st: Settings): Promise<Uint8Array> 
 
   gradientRect(page, left, 65, right - left, 1.5, BRAND_STOPS, 48);
   text("These terms apply to the payment on this invoice. Please contact us if anything is unclear.", left, 50, 9, false, MUTED, right - left - 70);
-  textRight("Page 2 of 2", 50, 8, false, MUTED);
+
+  // "Page x of N" on every page, now that the real page count is known.
+  const all = doc.getPages();
+  all.forEach((pg, i) => {
+    page = pg;
+    textRight(`Page ${i + 1} of ${all.length}`, 50, 8, false, MUTED);
+  });
 
   return doc.save();
 }
@@ -426,19 +462,19 @@ export async function paymentInvoicePdf(opts: {
   if (voided) details.push(["Void reason", p.voidReason]);
 
   return render({
-    title: st.gstRate > 0 ? "TAX INVOICE / RECEIPT" : "PAYMENT INVOICE / RECEIPT",
+    title: voided ? "VOIDED RECEIPT" : st.gstRate > 0 && st.businessGstin ? "TAX INVOICE / RECEIPT" : "PAYMENT INVOICE / RECEIPT",
     number: opts.number,
     meta: [["Date", formatDate(p.paidAt.slice(0, 10))], ["Client ID", c.id]],
     headerLines: headerLines(st),
     billTo: billTo(c),
     lines: [{
-      description: `${c.service || "Digital marketing services"} (${s.monthly ? "monthly plan" : "one-time"})`,
+      description: `${serviceName(c.service)} - ${s.monthly ? "Monthly Plan" : "One-time"}`,
       amount: p.amount,
     }],
     details,
     totals: [
       ...gstRows(p.amount, c, st),
-      ["Amount received", money(p.amount)],
+      [voided ? "Amount (voided)" : "Amount received", money(p.amount)],
       ["Balance outstanding", money(s.outstanding)],
       [voided ? "Status" : "Payment status", voided ? "VOID" : s.outstanding > 0 ? "PART PAYMENT" : "PAID"],
     ],
@@ -454,16 +490,18 @@ export async function dueInvoicePdf(opts: { client: Client; summary: ClientSumma
   const amount = dueNow ? s.outstanding : s.nextAmount;
   const upiId = st.businessUpiId;
   const dueText = s.nextDue ? formatDate(s.nextDue) : "the due date";
+  const late = dueNow && !!s.nextDue && s.nextDue < today;
+  const payLine = late ? `This amount was due on ${dueText}. Please pay now and share the payment screenshot.` : `Please pay by ${dueText} and share the payment screenshot.`;
   return render({
-    title: st.gstRate > 0 ? "TAX INVOICE (DUE)" : "PAYMENT DUE INVOICE",
+    title: st.gstRate > 0 && st.businessGstin ? "TAX INVOICE (DUE)" : "PAYMENT DUE INVOICE",
     number: `DUE-${c.id}-${today.replace(/-/g, "")}`,
     meta: [["Date", formatDate(today)], ["Due date", s.nextDue ? formatDate(s.nextDue) : "-"]],
     headerLines: headerLines(st),
     billTo: billTo(c),
     lines: [{
       description: s.monthly
-        ? `${c.service || "Digital marketing services"} - monthly plan (${money(rateFor(c, today))} / month)`
-        : `${c.service || "Digital marketing services"} - one-time`,
+        ? `${serviceName(c.service)} - Monthly Plan (${money(rateFor(c, s.nextDue || today))} / month)`
+        : `${serviceName(c.service)} - One-time`,
       amount,
     }],
     details: [
@@ -473,7 +511,7 @@ export async function dueInvoicePdf(opts: { client: Client; summary: ClientSumma
       ["Received so far", money(s.received)],
     ],
     totals: [...gstRows(amount, c, st), [dueNow ? "Amount due now" : "Next amount due", money(amount)]],
-    pay: upiId && amount > 0 ? { upiId, amount, note: `Please pay by ${dueText} and share the payment screenshot.` } : undefined,
-    footer: `Please pay by ${dueText} and share the payment details with ${st.businessName}.`,
+    pay: upiId && amount > 0 ? { upiId, amount, note: payLine } : undefined,
+    footer: late ? `This amount was due on ${dueText}. Please pay now and share the payment details with ${st.businessName}.` : `Please pay by ${dueText} and share the payment details with ${st.businessName}.`,
   }, st);
 }

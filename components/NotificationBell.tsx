@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { Bell, CheckCheck } from "lucide-react";
 
-interface Feed { count: number; items: { tone: "ok" | "warn" | "bad" | "info"; text: string; href: string }[] }
+interface Feed { count: number; more?: number; items: { tone: "ok" | "warn" | "bad" | "info"; text: string; href: string }[] }
 const DOT = { ok: "bg-ok", warn: "bg-warn", bad: "bg-bad", info: "bg-info" };
 
 /** Bell with a live count. The list is loaded once after the page is idle, then again each time it is opened. */
@@ -12,19 +12,34 @@ export function NotificationBell() {
   const [feed, setFeed] = useState<Feed | null>(null);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const abort = useRef<AbortController | null>(null);
+  const panelId = useId();
 
-  const load = () => fetch("/api/notifications", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setFeed(d)).catch(() => {});
+  // Only the newest request may update the list, so a slow response can never replace fresher data.
+  const load = () => {
+    abort.current?.abort();
+    const ctl = new AbortController();
+    abort.current = ctl;
+    fetch("/api/notifications", { cache: "no-store", signal: ctl.signal }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setFeed(d)).catch(() => {});
+  };
 
   useEffect(() => {
-    const idle = (window as unknown as { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
-    const t = idle ? idle(load) : window.setTimeout(load, 800);
-    return () => { if (!idle) clearTimeout(t); };
+    const w = window as unknown as { requestIdleCallback?: (cb: () => void) => number; cancelIdleCallback?: (id: number) => void };
+    const t = w.requestIdleCallback ? w.requestIdleCallback(load) : window.setTimeout(load, 800);
+    return () => {
+      if (w.requestIdleCallback) w.cancelIdleCallback?.(t); else clearTimeout(t);
+      abort.current?.abort();
+    };
   }, []);
+
+  useEffect(() => { if (open) panel.current?.focus(); }, [open]);
 
   useEffect(() => {
     if (!open) return;
     const down = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); button.current?.focus(); } };
     document.addEventListener("mousedown", down);
     document.addEventListener("keydown", key);
     return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key); };
@@ -33,13 +48,16 @@ export function NotificationBell() {
   return (
     <div ref={box} className="relative">
       <button
+        ref={button}
         type="button"
+        aria-haspopup="dialog"
+        aria-controls={open ? panelId : undefined}
         aria-label={feed?.count ? `Notifications, ${feed.count} need attention` : "Notifications"}
         aria-expanded={open}
         onClick={() => { setOpen((o) => !o); if (!open) load(); }}
         className="btn-ghost relative size-10 p-0"
       >
-        <Bell className={`size-[18px] ${feed?.count ? "[animation:bell-ring_3s_ease-in-out_2s_infinite]" : ""}`} aria-hidden />
+        <Bell className={`size-[18px] ${feed?.count ? "[animation:bell-ring_3s_ease-in-out_2s_1]" : ""}`} aria-hidden />
         {!!feed?.count && (
           <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-[image:var(--btn-grad)] px-1 text-[10px] font-extrabold leading-5 text-white shadow-[0_4px_12px_-2px_rgb(76_99_255/0.9)]">
             {feed.count > 99 ? "99+" : feed.count}
@@ -47,10 +65,10 @@ export function NotificationBell() {
         )}
       </button>
       {open && (
-        <div role="dialog" aria-label="Notifications" className="pop-enter absolute right-0 top-12 z-40 w-[min(92vw,360px)] origin-top-right overflow-hidden rounded-2xl border border-line-soft bg-[var(--glass-strong)] shadow-[0_30px_70px_-20px_rgb(0_0_0/0.8)] backdrop-blur-2xl">
+        <div ref={panel} id={panelId} tabIndex={-1} role="dialog" aria-label="Notifications" onBlur={(e) => { if (!box.current?.contains(e.relatedTarget as Node)) setOpen(false); }} className="pop-enter absolute right-0 top-12 z-40 w-[min(92vw,360px)] origin-top-right overflow-hidden rounded-2xl border border-line-soft bg-[var(--glass-strong)] shadow-[0_30px_70px_-20px_rgb(0_0_0/0.8)] backdrop-blur-2xl">
           <div className="flex items-center justify-between border-b border-line-soft px-4 py-3">
             <p className="text-sm font-bold text-strong">Needs your attention</p>
-            <span className="text-xs text-muted">{feed ? `${feed.count} item${feed.count === 1 ? "" : "s"}` : "Loading"}</span>
+            <span role="status" className="text-xs text-muted">{feed ? `${feed.count} item${feed.count === 1 ? "" : "s"}` : "Loading"}</span>
           </div>
           {!feed ? (
             <div className="space-y-2 p-4">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-10" />)}</div>
@@ -72,6 +90,7 @@ export function NotificationBell() {
               ))}
             </ul>
           )}
+          {!!feed?.more && <p className="border-t border-line-soft px-4 py-2.5 text-xs text-muted">and {feed.more} more, see Dashboard</p>}
         </div>
       )}
     </div>

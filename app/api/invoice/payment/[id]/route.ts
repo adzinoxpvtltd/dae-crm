@@ -5,7 +5,7 @@ import { summarizeClient } from "@/lib/finance";
 import { paymentInvoicePdf } from "@/lib/invoice";
 import { invoiceNumber } from "@/lib/invoice-number";
 import { canViewClient } from "@/lib/permissions";
-import { displayStaffName } from "@/lib/utils";
+import { dateIST, displayStaffName } from "@/lib/utils";
 import { getSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +23,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const summary = summarizeClient(client, payments.filter((p) => p.clientId === client.id));
+  // A receipt shows the balance as it stood when this payment was made, not today's balance.
+  const summary = summarizeClient(
+    client,
+    payments.filter((p) => p.clientId === client.id && p.paidAt <= payment.paidAt),
+    dateIST(payment.paidAt),
+  );
   const bytes = await paymentInvoicePdf({
     payment,
     client,

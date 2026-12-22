@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 
 /**
@@ -26,6 +26,7 @@ export function ConfirmForm({
 }) {
   const [open, setOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
 
   useEffect(() => {
     const d = dialogRef.current;
@@ -43,6 +44,7 @@ export function ConfirmForm({
       {/* showModal() puts the dialog in the top layer, so it is not clipped by tables or cards. */}
       <dialog
         ref={dialogRef}
+        aria-labelledby={titleId}
         onClose={() => setOpen(false)}
         onClick={(e) => {
           if (e.target === dialogRef.current) setOpen(false);
@@ -52,7 +54,7 @@ export function ConfirmForm({
         <div className="relative p-6"><div aria-hidden className="pointer-events-none absolute -right-10 -top-12 size-40 rounded-full bg-bad/20 blur-3xl" />
           <div className="mb-3 flex items-center gap-3">
             <span className="relative grid size-11 place-items-center rounded-2xl bg-bad/15 text-bad ring-1 ring-bad/30"><AlertTriangle className="size-5" aria-hidden /></span>
-            <h2 className="text-lg font-extrabold tracking-tight text-strong">Are you sure?</h2>
+            <h2 id={titleId} className="text-lg font-extrabold tracking-tight text-strong">Are you sure?</h2>
           </div>
           <p className="text-sm text-muted">{confirmMessage}</p>
           {dialogFields && <div className="mt-4">{dialogFields}</div>}

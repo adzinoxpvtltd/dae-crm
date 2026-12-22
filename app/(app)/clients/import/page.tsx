@@ -15,7 +15,7 @@ const COLUMNS: [string, string][] = [
   ["setup_date", "2026-11-20 or 2026-11-20 11:30 (empty: first due date)"],
   ["assigned_to_email", "Email of an active team member (empty: you)"],
   ["stage", "active or lead (empty: active)"],
-  ["whatsapp, email, business, service, gst_number, notes", "Optional"],
+  ["whatsapp, email, business, service, gst_number, notes", "Optional. service is the course / plan name; empty means Meta Ads Course"],
 ];
 
 export default async function ImportClientsPage() {

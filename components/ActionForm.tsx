@@ -56,6 +56,7 @@ export function ActionForm({
       formRef.current?.reset();
       return () => clearTimeout(t);
     }
+    setSaved(false);
   }, [state, toast]);
 
   const hasFieldErrors = !!state.fieldErrors && Object.keys(state.fieldErrors).length > 0;
@@ -70,6 +71,7 @@ export function ActionForm({
         className={className}
         onSubmit={(e) => {
           e.preventDefault();
+          if (pending) return; // keeps the button focusable (aria-disabled) while blocking a double submit
           const data = new FormData(e.currentTarget);
           startTransition(() => formAction(data));
         }}
@@ -86,7 +88,7 @@ export function ActionForm({
           </p>
         )}
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={pending} className={`btn-primary ${saved ? "btn-success" : ""}`}>
+          <button type="submit" aria-disabled={pending} className={`btn-primary ${saved ? "btn-success" : ""} ${pending ? "pointer-events-none opacity-60" : ""}`}>
             {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
             {saved && !pending && <Check className="size-4" aria-hidden />}
             {pending ? "Saving..." : saved ? "Saved" : submitLabel}

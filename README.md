@@ -62,7 +62,7 @@ Settings Google Sheet ke naye **Settings** tab me save hoti hain. Naya code depl
 
 ## Logo badalna
 
-Logo files: `public/brand/dae-lockup.webp` (DAE + naam), `dae-lockup.jpg` (invoice PDF ke liye), `dae-mark.png` (sirf DAE), aur app icons `public/icons/*.png` + `app/icon.png` (favicon). Inhe usi naam se replace kar do. Lockup ka size ratio ~1.97:1 aur mark ka ~2.7:1 rakho.
+Logo files: `public/brand/dae-lockup.webp` (DAE + naam), `dae-lockup.jpg` (invoice PDF ke liye), `dae-mark-clean.png` (sirf DAE), aur app icons `public/icons/*.png` + `app/icon.png` (favicon). Inhe usi naam se replace kar do. Lockup ka size ratio ~1.97:1 aur mark ka ~2.7:1 rakho.
 
 ## Phone / computer par app ki tarah install karna (PWA)
 
@@ -181,3 +181,10 @@ OWNER_EMAIL=you@example.com OWNER_PASSWORD='NewStrongPass123' npm run reset:owne
 - Google Sheets ek simple database hai: do log ek hi second me ek hi record badlen to last write jeetta hai. Chhoti team ke liye theek hai; bade scale par `lib/db.ts` ko Supabase/PostgreSQL se badal sakte ho (baaki app nahi badlegi).
 - Google Sheets API ki limit ~300 reads/minute hai; chhoti agency ke liye kaafi.
 - **Live Google Sheet ke saath end-to-end test abhi nahi hua** (credentials mere paas nahi hain). Logic ke unit tests, typecheck, build aur login/redirect smoke test pass hain.
+
+
+## Design, motion and course wording (latest)
+
+- **Course, not service:** the business sells a *Meta Ads Course* on a *Monthly Plan*. Invoices, the client page and the client form show `Meta Ads Course` (`serviceName()` in `lib/utils.ts`). Old rows that still say "Meta Ads Service" (or hold a stray number) are shown with the new name; saving a client stores it. The page-2 terms/timeline wording lives in the Settings page, edit it there.
+- **UI:** collapsible sidebar, notification bell (`/api/notifications`), breadcrumbs, animated counters, live ticker (has a pause button), route transitions. All motion is turned off by `prefers-reduced-motion`.
+- **Local preview data:** `MOCK_SHEETS=1 npm run dev` reads the CSV backup from `local-data/` (git-ignored and excluded from deploys through `.vercelignore` and `outputFileTracingExcludes`).

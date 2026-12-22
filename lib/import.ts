@@ -12,8 +12,8 @@ export const CSV_HEADERS = [
 
 export const CSV_TEMPLATE = [
   CSV_HEADERS.join(","),
-  'Ravi Kumar,9876543210,,ravi@example.com,Ravi Traders,Meta Ads,monthly,15000,,2026-12-05,2026-11-20,,,active,"Pays on the 5th"',
-  "Neha Gupta,9876500006,,,Neha Boutique,Website,one-time,,45000,2026-12-10,2026-11-25,,,lead,",
+  'Ravi Kumar,9876543210,,ravi@example.com,Ravi Traders,Meta Ads Course,monthly,15000,,2026-12-05,2026-11-20,,,active,"Pays on the 5th"',
+  "Neha Gupta,9876500006,,,Neha Boutique,Meta Ads Course,one-time,,45000,2026-12-10,2026-11-25,,,lead,",
 ].join("\r\n");
 
 export interface ImportState {

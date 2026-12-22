@@ -48,7 +48,7 @@
   --accent-400: #3646e0;
   --accent-500: #4258f0;
   --warn: #a4620a;
-  --ok: #0c9466;
+  --ok: #087a54;
   --bad: #d23a4a;
   --info: #0b78b5;
   --glass: rgb(255 255 255 / 0.78);
@@ -110,11 +110,6 @@ html[data-theme="light"] {
 
 body {
   background-color: var(--ink-950);
-  background-image:
-    radial-gradient(900px 520px at 85% -8%, var(--aurora-1), transparent 62%),
-    radial-gradient(760px 480px at -5% 12%, var(--aurora-2), transparent 60%),
-    radial-gradient(700px 500px at 60% 110%, var(--aurora-3), transparent 60%);
-  background-attachment: fixed;
   color: var(--body);
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
@@ -129,7 +124,6 @@ body {
 :focus-visible {
   outline: 2px solid var(--accent-400);
   outline-offset: 2px;
-  border-radius: 10px;
 }
 
 @keyframes fade-up {
@@ -192,14 +186,17 @@ body {
 
 .text-gradient {
   background: var(--brand-grad);
+  background-size: 220% auto;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  animation: gradient-pan 6s ease-in-out infinite alternate;
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
@@ -243,7 +240,7 @@ body {
     @apply w-full rounded-xl border border-line bg-ink-900/60 px-3.5 py-2.5 text-sm text-strong placeholder:text-muted/60 outline-none transition focus:border-accent-500 focus:ring-4 focus:ring-accent-500/15;
     box-shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset;
   }
-  .input:hover { border-color: rgb(124 140 255 / 0.4); }
+  .input:hover:not(:focus) { border-color: rgb(124 140 255 / 0.4); }
   .input[aria-invalid="true"] {
     @apply border-bad focus:border-bad focus:ring-bad/20;
   }
@@ -329,7 +326,6 @@ body {
   background-size: 64px 64px;
   -webkit-mask-image: radial-gradient(ellipse at 60% 20%, #000, transparent 70%);
   mask-image: radial-gradient(ellipse at 60% 20%, #000, transparent 70%);
-  animation: grid-pan 40s linear infinite;
 }
 
 /* Slow light sweep that circles inside hero cards (needs overflow-hidden on the card) */
@@ -341,13 +337,12 @@ body {
 
 /* Glow that follows the mouse over cards */
 .card::after {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0;
   background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgb(124 140 255 / 0.14), transparent 45%);
   transition: opacity 0.3s ease;
 }
 .card:hover::after { opacity: 1; }
 
-.text-gradient { background-size: 220% auto; animation: gradient-pan 6s ease-in-out infinite alternate; }
 
 /* Scrolling strip of live items */
 .ticker { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
@@ -359,7 +354,12 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .aurora-blob, .aurora-grid, .sheen, .ticker-track { animation: none !important; }
+  .ticker { -webkit-mask-image: none; mask-image: none; overflow: visible; }
+  .ticker-track { width: auto; flex-wrap: wrap; }
+  .ticker-dup { display: none; }
 }
+.ticker.is-paused .ticker-track { animation-play-state: paused; }
+.ticker:focus-within .ticker-track { animation-play-state: paused; }
 
 @keyframes dot-run { 0% { offset-distance: 0%; opacity: 1; } 50%, 85% { offset-distance: 100%; opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
 .float-y-slow { animation: float-y 7s ease-in-out infinite; }
@@ -423,18 +423,18 @@ input[type="checkbox"]:checked::after { transform: rotate(-45deg) scale(1) trans
 @keyframes err-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 .input[aria-invalid="true"] { animation: shake 0.4s ease; }
 @keyframes shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
-.btn svg { transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
-.btn:hover svg:first-child:not(:only-child) { transform: scale(1.15) rotate(-6deg); }
+.btn-primary svg, .btn-ghost svg, .btn-danger svg, .btn-quiet svg { transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.btn-primary:hover svg:first-child:not(:only-child), .btn-ghost:hover svg:first-child:not(:only-child), .btn-danger:hover svg:first-child:not(:only-child) { transform: scale(1.15) rotate(-6deg); }
 .btn-primary:active, .btn-ghost:active, .btn-danger:active { transition-duration: 0.08s; }
 .btn-quiet { @apply btn text-muted hover:bg-ink-700/70 hover:text-strong active:scale-[0.98]; }
 .btn-success { background: linear-gradient(135deg, #10b981, #059669) !important; box-shadow: 0 8px 24px -8px rgb(16 185 129 / 0.7) !important; }
 
 /* Table rows glide in; hover lifts */
 @keyframes row-in { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
-tbody tr { animation: row-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
-tbody tr:nth-child(2) { animation-delay: 40ms; } tbody tr:nth-child(3) { animation-delay: 80ms; } tbody tr:nth-child(4) { animation-delay: 120ms; }
-tbody tr:nth-child(5) { animation-delay: 160ms; } tbody tr:nth-child(6) { animation-delay: 200ms; } tbody tr:nth-child(7) { animation-delay: 240ms; }
-tbody tr:nth-child(8) { animation-delay: 280ms; } tbody tr:nth-child(n+9) { animation-delay: 320ms; }
+.rows-in tbody tr { animation: row-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.rows-in tbody tr:nth-child(2) { animation-delay: 40ms; } .rows-in tbody tr:nth-child(3) { animation-delay: 80ms; } .rows-in tbody tr:nth-child(4) { animation-delay: 120ms; }
+.rows-in tbody tr:nth-child(5) { animation-delay: 160ms; } .rows-in tbody tr:nth-child(6) { animation-delay: 200ms; } .rows-in tbody tr:nth-child(7) { animation-delay: 240ms; }
+.rows-in tbody tr:nth-child(8) { animation-delay: 280ms; } .rows-in tbody tr:nth-child(n+9) { animation-delay: 320ms; }
 
 /* Dialog and toast polish */
 dialog[open] { animation: pop-in 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) both; }

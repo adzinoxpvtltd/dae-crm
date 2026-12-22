@@ -5,7 +5,7 @@ import { Field, SectionTitle } from "@/components/ui";
 import { CalendarDays, IndianRupee, StickyNote, UserRound } from "lucide-react";
 import type { FormState } from "@/lib/errors";
 import type { Client, User } from "@/lib/types";
-import { isoToIstInput } from "@/lib/utils";
+import { DEFAULT_SERVICE, isoToIstInput, serviceName } from "@/lib/utils";
 import { PAYMENT_METHODS } from "@/lib/validation";
 
 /** Shared add/edit form. `staffList` is only passed for managers (assignment control). */
@@ -42,8 +42,8 @@ export function ClientForm({
         <Field label="Email" htmlFor="email">
           <input id="email" name="email" type="email" maxLength={200} defaultValue={client?.email} className="input" />
         </Field>
-        <Field label="Service / package" htmlFor="service">
-          <input id="service" name="service" maxLength={150} defaultValue={client?.service} className="input" />
+        <Field label="Course / plan" htmlFor="service" hint="Shown on invoices. Billing type below decides Monthly Plan or one-time">
+          <input id="service" name="service" maxLength={150} defaultValue={client ? serviceName(client.service) : DEFAULT_SERVICE} placeholder={DEFAULT_SERVICE} className="input" />
         </Field>
       </div>
       </section>

@@ -19,7 +19,7 @@ export function AreaChart({ data, title }: { data: Point[]; title: string }) {
 
   return (
     <figure>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`${title}: ${data.map((d) => `${d.label} ${formatINR(d.value)}`).join(", ")}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="group" aria-label={`${title}: ${data.map((d) => `${d.label} ${formatINR(d.value)}`).join(", ")}`}>
         <defs>
           <linearGradient id="area-fill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="var(--accent-500)" stopOpacity="0.5" />
@@ -46,7 +46,7 @@ export function AreaChart({ data, title }: { data: Point[]; title: string }) {
           <g key={d.label}>
             <rect
               x={x(i) - 30} y={0} width={60} height={H}
-              fill="transparent" tabIndex={0}
+              fill="transparent" tabIndex={0} role="img"
               onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)}
               onFocus={() => setActive(i)} onBlur={() => setActive(null)}
               aria-label={`${d.label}: ${formatINR(d.value)}`}
@@ -115,7 +115,7 @@ export function GroupedBars({ data, title }: { data: Pair[]; title: string }) {
   const shown = active ?? data.length - 1;
   return (
     <figure>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`${title}: ${data.map((d) => `${d.label} expected ${formatINR(d.expected)}, received ${formatINR(d.received)}`).join("; ")}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="group" aria-label={`${title}: ${data.map((d) => `${d.label} expected ${formatINR(d.expected)}, received ${formatINR(d.received)}`).join("; ")}`}>
         <defs>
           <linearGradient id="bar-g" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#7c8cff" />
@@ -128,7 +128,7 @@ export function GroupedBars({ data, title }: { data: Pair[]; title: string }) {
           return (
             <g key={d.label}>
               <rect x={slot * i} y={0} width={slot} height={H} fill={i === shown ? "var(--accent-500)" : "transparent"} opacity={i === shown ? 0.08 : 1}
-                tabIndex={0} onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)} onFocus={() => setActive(i)} onBlur={() => setActive(null)}
+                tabIndex={0} role="img" onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)} onFocus={() => setActive(i)} onBlur={() => setActive(null)}
                 aria-label={`${d.label}: expected ${formatINR(d.expected)}, received ${formatINR(d.received)}`} />
               <rect x={cx - bw - 2} y={H - padB - h(d.expected)} width={bw} height={Math.max(2, h(d.expected))} rx="4" fill="var(--muted)" opacity="0.45" pointerEvents="none" style={{ transformBox: "fill-box", transformOrigin: "50% 100%", animation: `bar-in 0.9s cubic-bezier(0.22,1,0.36,1) ${i * 60}ms both` }} />
               <rect x={cx + 2} y={H - padB - h(d.received)} width={bw} height={Math.max(2, h(d.received))} rx="4" fill="url(#bar-g)" pointerEvents="none" style={{ transformBox: "fill-box", transformOrigin: "50% 100%", animation: `bar-in 0.9s cubic-bezier(0.22,1,0.36,1) ${i * 60 + 120}ms both` }} />

@@ -16,34 +16,43 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const nextId = useRef(1);
 
   const dismiss = useCallback((id: number) => setItems((l) => l.filter((t) => t.id !== id)), []);
+  const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  const arm = useCallback((id: number, ms: number) => {
+    clearTimeout(timers.current.get(id));
+    timers.current.set(id, setTimeout(() => dismiss(id), ms));
+  }, [dismiss]);
+  const hold = useCallback((id: number) => clearTimeout(timers.current.get(id)), []);
   const toast = useCallback(
     (message: string, kind: Kind = "success") => {
       const id = nextId.current++;
       setItems((l) => [...l.slice(-3), { id, message, kind }]);
-      setTimeout(() => dismiss(id), 4500);
+      if (kind === "success") arm(id, 5500); // errors stay until the person dismisses them (WCAG 2.2.1)
     },
-    [dismiss],
+    [arm],
   );
   const api = useMemo(() => ({ toast }), [toast]);
 
   return (
     <Ctx.Provider value={api}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed bottom-20 right-4 z-[60] flex w-[min(92vw,360px)] flex-col gap-2 lg:bottom-6">
+      <div className="pointer-events-none fixed bottom-20 right-4 z-[60] flex w-[min(92vw,360px)] flex-col gap-2 lg:bottom-6">
         {items.map((t) => (
           <div
             key={t.id}
             role={t.kind === "error" ? "alert" : "status"}
+            onMouseEnter={() => hold(t.id)}
+            onMouseLeave={() => t.kind === "success" && arm(t.id, 2500)}
+            onFocus={() => hold(t.id)}
             className={`toast-enter pointer-events-auto relative flex items-start gap-3 overflow-hidden rounded-2xl border px-4 py-3 text-sm shadow-[0_24px_50px_-16px_rgb(0_0_0/0.8)] backdrop-blur-xl ${
               t.kind === "error" ? "border-bad/50 bg-[var(--glass-strong)] text-bad" : "border-ok/40 bg-[var(--glass-strong)] text-ok"
             }`}
           >
             {t.kind === "error" ? <XCircle className="mt-0.5 size-4 shrink-0" aria-hidden /> : <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />}
             <p className="flex-1 text-strong">{t.message}</p>
-            <button type="button" onClick={() => dismiss(t.id)} aria-label="Dismiss" className="text-muted transition hover:rotate-90 hover:text-strong">
+            <button type="button" onClick={() => dismiss(t.id)} aria-label="Dismiss" className="-m-1 rounded-lg p-1.5 text-muted transition hover:rotate-90 hover:text-strong">
               <X className="size-4" />
             </button>
-            <span aria-hidden className={`toast-bar absolute inset-x-0 bottom-0 h-0.5 ${t.kind === "error" ? "bg-bad" : "bg-ok"}`} />
+            {t.kind === "success" && <span aria-hidden className={`toast-bar absolute inset-x-0 bottom-0 h-0.5 bg-ok`} />}
           </div>
         ))}
       </div>

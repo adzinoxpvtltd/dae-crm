@@ -6,7 +6,7 @@ import { getSettings } from "@/lib/settings";
 import { getClient, listAudit, listNotes, listPayments, listReminders, listUsers } from "@/lib/db";
 import { rateFor, summarizeClient } from "@/lib/finance";
 import { canViewClient, isManager } from "@/lib/permissions";
-import { defaultReminderMessage, formatDate, formatDateTime, formatINR, todayIST } from "@/lib/utils";
+import { defaultReminderMessage, formatDate, formatDateTime, formatINR, serviceName, todayIST } from "@/lib/utils";
 import { CountText } from "@/components/Motion";
 import { ActionForm } from "@/components/ActionForm";
 import { ConfirmForm } from "@/components/ConfirmForm";
@@ -109,7 +109,7 @@ export default async function ClientProfilePage({
                 {billable && <Badge value={s.state} />}
               </div>
               <h1 className="mt-2 truncate text-3xl font-extrabold tracking-tight text-strong sm:text-4xl">{client.name}</h1>
-              <p className="mt-1 text-sm text-muted">{client.id}{client.business ? ` · ${client.business}` : ""}{client.service ? ` · ${client.service}` : ""}</p>
+              <p className="mt-1 text-sm text-muted">{client.id}{client.business ? ` · ${client.business}` : ""}{` · ${serviceName(client.service)}`}</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -166,7 +166,7 @@ export default async function ClientProfilePage({
             <dt className="text-muted">Mobile</dt><dd>{client.mobile}</dd>
             <dt className="text-muted">WhatsApp</dt><dd>{client.whatsapp || client.mobile}</dd>
             <dt className="text-muted">Email</dt><dd>{client.email || "-"}</dd>
-            <dt className="text-muted">Service</dt><dd>{client.service || "-"}</dd>
+            <dt className="text-muted">Course / plan</dt><dd>{serviceName(client.service)}</dd>
             {client.gstin && (<><dt className="text-muted">GST number</dt><dd>{client.gstin}</dd></>)}
             <dt className="text-muted">Setup</dt><dd>{formatDateTime(client.setupAt)}</dd>
             <dt className="text-muted">Billing</dt>

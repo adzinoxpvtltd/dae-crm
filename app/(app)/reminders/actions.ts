@@ -74,6 +74,8 @@ export async function cancelReminderAction(fd: FormData): Promise<void> {
   const id = String(fd.get("id") ?? "");
   const rem = await getReminder(id);
   if (!rem || (rem.status !== "Pending" && rem.status !== "Approved")) fail("Cannot cancel this reminder");
+  const client = await getClient(rem.clientId);
+  if (!client || !canViewClient(user, client)) fail("Client not found");
   const isOwnRequest = rem.requestedBy === user.id;
   if (!isOwnRequest && user.role === "staff") fail("You cannot cancel this reminder");
   await updateReminder(id, { status: "Cancelled" });

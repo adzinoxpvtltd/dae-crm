@@ -1,0 +1,5 @@
+# Real client data and local-only files must never be uploaded by `vercel deploy`.
+local-data
+samples
+.env*
+!.env.example

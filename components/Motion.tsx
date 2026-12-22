@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Pause, Play } from "lucide-react";
+
+const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -11,10 +14,12 @@ const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefe
 export function CountText({ text, duration = 1300 }: { text: string; duration?: number }) {
   const m = /^(\D*?)(\d[\d,]*(?:\.\d+)?)([\s\S]*)$/.exec(text);
   const ref = useRef<HTMLSpanElement>(null);
+  const played = useRef(false);
   const [shown, setShown] = useState(text);
 
-  useEffect(() => {
-    setShown(text);
+  // Runs before the first paint, so the final number never flashes before the count starts.
+  useIsoLayoutEffect(() => {
+    if (played.current) { setShown(text); return; } // a refresh with new data just shows the new value
     if (!m || reduced()) return;
     const [, pre, num, post] = m;
     const target = Number(num.replace(/,/g, ""));
@@ -22,10 +27,9 @@ export function CountText({ text, duration = 1300 }: { text: string; duration?: 
     if (!Number.isFinite(target) || target === 0) return;
     const fmt = new Intl.NumberFormat("en-IN", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
     let raf = 0;
-    let started = false;
+    setShown(`${pre}${fmt.format(0)}${post}`);
     const run = () => {
-      if (started) return;
-      started = true;
+      played.current = true;
       const t0 = performance.now();
       const tick = (now: number) => {
         const p = Math.min(1, (now - t0) / duration);
@@ -33,7 +37,6 @@ export function CountText({ text, duration = 1300 }: { text: string; duration?: 
         setShown(`${pre}${fmt.format(target * eased)}${post}`);
         if (p < 1) raf = requestAnimationFrame(tick);
       };
-      setShown(`${pre}${fmt.format(0)}${post}`);
       raf = requestAnimationFrame(tick);
     };
     const el = ref.current;
@@ -45,6 +48,27 @@ export function CountText({ text, duration = 1300 }: { text: string; duration?: 
   }, [text, duration]);
 
   return <span ref={ref}>{shown}</span>;
+}
+
+/** Scrolling strip with a pause button (WCAG 2.2.2). The duplicate row it needs for a seamless loop is hidden from assistive tech. */
+export function TickerBar({ children }: { children: React.ReactNode }) {
+  const [paused, setPaused] = useState(false);
+  return (
+    <div className="mb-6 flex items-center gap-2" role="region" aria-label="Live activity">
+      <div className={`ticker min-w-0 flex-1 ${paused ? "is-paused" : ""}`}>
+        <div className="ticker-track">{children}</div>
+      </div>
+      <button
+        type="button"
+        onClick={() => setPaused((p) => !p)}
+        aria-pressed={paused}
+        aria-label={paused ? "Resume live activity scrolling" : "Pause live activity scrolling"}
+        className="btn-ghost size-9 shrink-0 rounded-full p-0"
+      >
+        {paused ? <Play className="size-3.5" aria-hidden /> : <Pause className="size-3.5" aria-hidden />}
+      </button>
+    </div>
+  );
 }
 
 /** One global pointer listener: cards get --mx/--my so their glow follows the mouse. */
@@ -131,15 +155,18 @@ export function ParticleField({ className = "" }: { className?: string }) {
     const onMove = (e: PointerEvent) => { const b = canvas.getBoundingClientRect(); mouse.x = e.clientX - b.left; mouse.y = e.clientY - b.top; };
     const onLeave = () => { mouse.x = mouse.y = -999; };
     const onVis = () => { if (!document.hidden && !still) { cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); } };
+    let rt = 0;
+    const onResize = () => { clearTimeout(rt); rt = window.setTimeout(() => { resize(); if (still) frame(); }, 150); };
     resize(); frame();
-    window.addEventListener("resize", resize);
+    window.addEventListener("resize", onResize);
     const host = canvas.parentElement;
     host?.addEventListener("pointermove", onMove);
     host?.addEventListener("pointerleave", onLeave);
     document.addEventListener("visibilitychange", onVis);
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener("resize", resize);
+      clearTimeout(rt);
+      window.removeEventListener("resize", onResize);
       host?.removeEventListener("pointermove", onMove);
       host?.removeEventListener("pointerleave", onLeave);
       document.removeEventListener("visibilitychange", onVis);

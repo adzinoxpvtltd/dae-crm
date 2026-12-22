@@ -3,10 +3,10 @@ import { allTerms, type Settings } from "@/lib/settings-core";
 /** Service terms, monthly work timeline and what happens after payment (edited in Settings). */
 export function ServiceTerms({ settings }: { settings: Settings }) {
   return (
-    <section className="mt-6 space-y-6 text-sm" aria-label="Service terms and monthly work timeline">
+    <section className="mt-6 space-y-6 text-sm" aria-label="Terms and monthly plan schedule">
       <div>
         <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-accent-400">
-          Monthly work timeline <span className="font-normal normal-case text-muted">(a month starts on the payment date)</span>
+          Monthly plan schedule <span className="font-normal normal-case text-muted">(a month starts on the payment date)</span>
         </h2>
         <ul className="divide-y divide-line-soft overflow-hidden rounded-xl border border-line-soft">
           {settings.timeline.map((row) => (

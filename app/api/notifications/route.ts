@@ -27,12 +27,13 @@ export async function GET() {
   const followUps = notes.filter((n) => n.kind === "note" && n.followUpOn && !n.done && ids.has(n.clientId) && n.followUpOn <= today);
   const clientName = new Map(clients.map((c) => [c.id, c.name]));
 
+  const pick = <T,>(list: T[], n: number) => list.slice(0, n);
   const items: { tone: Tone; text: string; href: string }[] = [
-    ...pending.slice(0, 3).map((r) => ({ tone: "warn" as const, text: `Reminder for ${r.clientName} waits for approval`, href: `/reminders/${r.id}` })),
-    ...overdue.slice(0, 3).map((x) => ({ tone: "bad" as const, text: `${x.c.name} is overdue, ${formatINR(x.s.outstanding)} pending`, href: `/clients/${x.c.id}` })),
-    ...dueToday.slice(0, 3).map((x) => ({ tone: "info" as const, text: `${x.c.name} is due today, ${formatINR(x.s.nextAmount)}`, href: `/clients/${x.c.id}` })),
-    ...followUps.slice(0, 3).map((n) => ({ tone: "ok" as const, text: `Follow up with ${clientName.get(n.clientId) ?? "client"} (${formatDate(n.followUpOn)})`, href: `/clients/${n.clientId}` })),
+    ...pick(pending, 2).map((r) => ({ tone: "warn" as const, text: `Reminder for ${r.clientName} waits for approval`, href: `/reminders/${r.id}` })),
+    ...pick([...overdue].sort((a, b) => b.s.outstanding - a.s.outstanding), 3).map((x) => ({ tone: "bad" as const, text: `${x.c.name} is overdue, ${formatINR(x.s.outstanding)} pending`, href: `/clients/${x.c.id}` })),
+    ...pick(dueToday, 2).map((x) => ({ tone: "info" as const, text: `${x.c.name} is due today, ${formatINR(x.s.nextAmount)}`, href: `/clients/${x.c.id}` })),
+    ...pick(followUps, 2).map((n) => ({ tone: "ok" as const, text: `Follow up with ${clientName.get(n.clientId) ?? "client"} (${formatDate(n.followUpOn)})`, href: `/clients/${n.clientId}` })),
   ];
   const count = pending.length + overdue.length + dueToday.length + followUps.length;
-  return NextResponse.json({ count, items: items.slice(0, 8) });
+  return NextResponse.json({ count, more: Math.max(0, count - items.length), items }, { headers: { "Cache-Control": "no-store" } });
 }

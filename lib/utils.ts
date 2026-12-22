@@ -157,3 +157,16 @@ export function displayStaffName(user: { name: string; role: string } | undefine
   if (!user) return "-";
   return user.role === "owner" ? `${businessName} Team` : user.name;
 }
+
+/** What this business sells. Shown when a client has no (or an old/invalid) service saved. */
+export const DEFAULT_SERVICE = "Meta Ads Course";
+
+/**
+ * Display name of the course/plan for a client. The business sells a "Meta Ads Course" on a monthly plan,
+ * so old rows that still say "Meta Ads Service(s)" (or only hold a stray number) are shown with the new name.
+ */
+export function serviceName(raw: string | undefined | null): string {
+  const v = (raw ?? "").trim();
+  if (!v || /^\d+$/.test(v) || /^meta\s*ads\s*services?$/i.test(v)) return DEFAULT_SERVICE;
+  return v;
+}
